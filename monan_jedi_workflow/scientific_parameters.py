@@ -16,7 +16,7 @@ _FULL_RESOLUTION_TEMPLATES = (
     "templates/namelist.atmosphere.jedi.in",
     "templates/namelist.atmosphere.outer.in",
 )
-_DT = re.compile(r"(?m)^(\s*config_dt\s*=\s*)([0-9]+(?:\.[0-9]+)?)(\s*(?:!.*)?)$")
+_DT = re.compile(r"(?m)^([ \\t]*config_dt[ \\t]*=[ \\t]*)([0-9]+(?:\\.[0-9]+)?)([ \\t]*(?:!.*)?)$")
 
 
 def timestep_replacements(science_source: Path, timestep: int) -> dict[str, str]:
