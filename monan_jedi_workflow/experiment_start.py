@@ -126,8 +126,17 @@ def create_experiment(destination, *, pbs_queue=None, pbs_walltime=None, runtime
         site_source = machine_profile.source
         site_profile = machine_to_legacy_site(machine_profile)
     recipe = Path(recipe_source) if recipe_source is not None else Path(__file__).resolve().parent / 'recipes/mpas-jedi-3dvar/science'
+    # Check the complete scientific template contract BEFORE creating the
+    # experiment; never modify an installed recipe or an existing case.
+    timestep_edits = {}
+    if settings.get('timestep') is not None:
+        from .scientific_parameters import timestep_replacements
+        timestep_edits = timestep_replacements(recipe, settings['timestep'])
     shutil.copytree(recipe, root / 'science')
     science = root / 'science'
+    if timestep_edits:
+        from .scientific_parameters import apply_timestep
+        apply_timestep(science, timestep_edits)
     for relative, key in [('jedi.yaml','jedi'), ('mpas.yaml','mpas'), ('obs2ioda.yaml','obs2ioda'),
                           ('initialization/mpas.yaml','mpas'), ('initialization/mpas_init.yaml','mpas_init'),
                           ('initialization/wps.yaml','wps')]:
