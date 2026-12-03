@@ -40,7 +40,7 @@ def timestep_replacements(science_source: Path, timestep: int) -> dict[str, str]
                 f"MPAS timestep override needs exactly one config_dt in {relative}"
             )
         originals[relative] = (text, matches[0][2])
-    if len({entry[1] for entry in originals.values()}) != 1:
+    if len({float(entry[1]) for entry in originals.values()}) != 1:
         raise ValueError(
             "MPAS full-resolution templates have different original config_dt; "
             "supply a compatible custom science recipe instead of guessing"
