@@ -28,7 +28,7 @@ def test_user_yaml_and_cli_precedence(tmp_path):
 @pytest.mark.parametrize("overrides", [
     {"resolution": "60km"}, {"levels": 72}, {"cycle": "PT3H"},
     {"mode": "warm"}, {"observations": ["conv"]},
-    {"timestep": 100},
+    {"timestep": 101},
 ])
 def test_unsupported_science_changes_fail_closed(overrides):
     _, desc = load_recipe("mpas-jedi-3dvar")
@@ -180,3 +180,45 @@ def test_legacy_catalog_alias_uses_canonical_science_tree():
     assert reference("catalog:reference-20250901/jedi.yaml", Path.cwd()) == source / "jedi.yaml"
     assert reference("catalog:reference-20250901", Path.cwd()) == source
     assert not (source.parents[2] / "catalog" / "reference-20250901").exists()
+
+
+def test_timestep_override_is_materialized_in_full_resolution_templates(tmp_path, monkeypatch):
+    """A new case may explicitly vary MPAS dt without altering its source recipe."""
+    import monan_jedi_workflow.experiment_start as module
+
+    science, desc = load_recipe("mpas-jedi-3dvar")
+    settings = resolve_settings(desc, overrides={"timestep": 600})
+    assert settings["timestep"] == 600
+    monkeypatch.setattr(module, "load_project_site", lambda *args, **kwargs: (None, {}))
+    monkeypatch.setattr(module, "render_environment", lambda *args, **kwargs: "#!/bin/sh\\n")
+    case = tmp_path / "changed-dt"
+    create_experiment(
+        case, start="2026-01-30T00:00:00Z",
+        recipe_source=science, settings=settings,
+    )
+    from monan_jedi_workflow.scientific_parameters import _FULL_RESOLUTION_TEMPLATES
+    for name in _FULL_RESOLUTION_TEMPLATES:
+        generated = (case / "science" / name).read_text()
+        assert "config_dt = 600" in generated
+        assert "config_dt = 1200" in (science / name).read_text()
+    # The separate inner mesh has a different timestep; do not guess/change it.
+    inner = (case / "science/templates/namelist.atmosphere.inner.in").read_text()
+    assert "config_dt = 1800.0" in inner
+    assert yaml.safe_load((case / "campaign.yaml").read_text())["calendar"]["interval"] == "PT6H"
+
+
+def test_timestep_override_fails_before_case_creation_for_inconsistent_templates(tmp_path, monkeypatch):
+    """No half-configured case if science templates disagree about MPAS dt."""
+    import shutil
+    import monan_jedi_workflow.experiment_start as module
+    source, desc = load_recipe("mpas-jedi-3dvar")
+    science = tmp_path / "science"
+    shutil.copytree(source, science)
+    template = science / "templates/namelist.atmosphere.jedi.in"
+    template.write_text(template.read_text().replace("config_dt = 1200.0", "config_dt = 900.0"))
+    settings = resolve_settings(desc, overrides={"timestep": 600})
+    monkeypatch.setattr(module, "load_project_site", lambda *args, **kwargs: (None, {}))
+    case = tmp_path / "invalid-dt"
+    with pytest.raises(ValueError, match="different original config_dt"):
+        create_experiment(case, recipe_source=science, settings=settings)
+    assert not case.exists()
