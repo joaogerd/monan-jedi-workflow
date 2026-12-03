@@ -15,7 +15,8 @@ def _usage() -> int:
     print(
         "experiment — MONAN-JEDI campaign management\n\n"
         "  experiment create DEST --recipe NAME [--machine YAML | --site YAML] [--start UTC] [--duration P7D] [--resolution 240km] [--config YAML]\n"
-        "  experiment recipes list|show NAME_OR_PATH\n"\n        "  experiment recipes audit NAME_OR_PATH --resolution 60km\n"
+        "  experiment recipes list|show NAME_OR_PATH\n"
+        "  experiment recipes audit NAME_OR_PATH --resolution 60km\n"
         "  experiment plots [CASE] [--output DIR] [--variables NAMES]\n"
         "  experiment check|export campaign.yaml\n"
         "  experiment validate|plan|run|status workflow.yaml\n"
