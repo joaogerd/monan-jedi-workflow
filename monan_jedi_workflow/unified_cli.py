@@ -16,6 +16,7 @@ def _usage() -> int:
         "experiment — MONAN-JEDI campaign management\n\n"
         "  experiment create DEST --recipe NAME [--machine YAML | --site YAML] [--start UTC] [--duration P7D] [--resolution 240km] [--config YAML]\n"
         "  experiment recipes list|show NAME_OR_PATH\n"
+        "  experiment recipes audit NAME_OR_PATH --resolution 60km\n"
         "  experiment plots [CASE] [--output DIR] [--variables NAMES]\n"
         "  experiment check|export campaign.yaml\n"
         "  experiment validate|plan|run|status workflow.yaml\n"
@@ -62,6 +63,17 @@ def _experiment(argv: list[str]) -> int:
             print(f"[OK] Perfil computacional valido: {profile.name} ({profile.backend})")
         return 0
     if action == "recipes":
+        if len(args) >= 2 and args[0] == "audit":
+            audit_parser = argparse.ArgumentParser(prog="experiment recipes audit")
+            audit_parser.add_argument("recipe")
+            audit_parser.add_argument("--resolution", required=True)
+            try:
+                audit_args = audit_parser.parse_args(args[1:])
+            except SystemExit as error:
+                return int(error.code)
+            from .resolution_audit import audit_resolution, format_audit
+            print(format_audit(audit_args.recipe, audit_args.resolution))
+            return 2 if audit_resolution(audit_args.recipe, audit_args.resolution) else 0
         from .recipe_config import BUILTIN, load_recipe
         if len(args) == 1 and args[0] == "list":
             print(BUILTIN)
@@ -71,7 +83,7 @@ def _experiment(argv: list[str]) -> int:
             _, descriptor = load_recipe(args[1])
             print(yaml.safe_dump(descriptor, sort_keys=False), end="")
             return 0
-        print("Usage: experiment recipes list | show NAME_OR_PATH", file=sys.stderr)
+        print("Usage: experiment recipes list | show NAME_OR_PATH | audit NAME_OR_PATH --resolution RESOLUTION", file=sys.stderr)
         return 2
     if action == "site":
         from .experiment_environment import save_project_site, initialize_site
