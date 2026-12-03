@@ -125,8 +125,16 @@ def resolve_settings(recipe: dict, *, config: Path | None = None, overrides: dic
     # checked during preflight and scientific validation, not inferred here.
     if not isinstance(settings.get("bmatrix"), str) or not settings["bmatrix"].strip():
         raise ValueError("bmatrix must be a nonempty covariance directory path")
-    if settings.get("timestep") is not None and settings["timestep"] != profile.get("timestep"):
-        raise ValueError("Model timestep override requires a matching profile/namelist")
+    timestep = settings.get("timestep")
+    if timestep is not None:
+        if type(timestep) is not int or timestep <= 0:
+            raise ValueError("timestep must be a positive integer in seconds")
+        cycle_seconds = interval_hours * 3600
+        if timestep > cycle_seconds or cycle_seconds % timestep:
+            raise ValueError(
+                "timestep must divide the scientific cycle duration exactly; "
+                "review the MPAS namelists and stability before production runs"
+            )
     return settings
 
 
