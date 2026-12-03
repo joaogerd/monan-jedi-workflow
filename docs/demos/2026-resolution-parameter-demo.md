@@ -42,6 +42,7 @@ WORK=/diretorio/real/para/testes
 
 cat > "$WORK/parameters-2026.yaml" <<'YAML'
 duration: P1D
+timestep: 600
 # bmatrix: /caminho/real/para/outra-B-da-mesma-malha-e-niveis
 YAML
 
@@ -60,7 +61,7 @@ experiment validate workflow.yaml
 experiment plan workflow.yaml
 ```
 
-`P1D` com intervalo de 6 horas e final inclusivo produz **5 análises previstas**, não uma campanha aprovada. Não rode o caso sem verificar que observações, backgrounds, GFS e recursos estão disponíveis em todos os horários. Para demonstrar sem consumir recursos, encerre após `plan`.
+`P1D` com intervalo de 6 horas e final inclusivo produz **5 análises previstas**, não uma campanha aprovada. `timestep: 600` altera explicitamente `config_dt` nas configurações MPAS de resolução completa (inicial, cíclica, JEDI e outer) **somente na cópia do novo experimento**, preservando a receita instalada e o timestep distinto do inner grid. O passo de tempo deve ser inteiro, positivo e dividir exatamente a duração do ciclo. **Isso não comprova estabilidade numérica nem coerência de todo o núcleo variacional: requer execução e validação científica independente.** Não rode o caso sem verificar que observações, backgrounds, GFS e recursos estão disponíveis em todos os horários. Para demonstrar sem consumir recursos, encerre após `plan`.
 
 ## Preparar uma receita independente para outra resolução
 
