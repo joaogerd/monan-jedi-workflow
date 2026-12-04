@@ -109,3 +109,25 @@ faixa interquartil (25–75%) calculada entre os ciclos — não é intervalo de
 confiança. A decomposição detalhada usa J azul, Jb laranja e JoJc verde-água,
 no mesmo layout branco. Componentes ausentes nunca são inferidos pela diferença. O estilo não modifica os CSVs
 nem os filtros científicos.
+
+## Tempos de execução
+
+Execute `experiment timing .` no diretório do experimento depois da execução.
+O comando abre o histórico SQLite do simpleWorkflow em modo somente leitura
+e grava em `diagnostics/timing/`:
+
+- `summary.json`: tempo entre o início da primeira execução finalizada e
+  o término da última, soma dos tempos das execuções registradas e contagem
+  dos registros com duração.
+- `task_timing.csv`: uma linha por tentativa, com início, fim, estado e
+  tempo decorrido em segundos. Tentativas sem horário inicial ou final
+  ficam sem duração.
+- `stage_timing.csv`: soma das tentativas por fase, etapa e ação. As linhas
+  com ação `all` já incluem as ações individuais.
+
+O tempo decorrido das tarefas inclui a espera do subprocesso, inclusive
+eventual fila PBS e polling nas tarefas de execução. As somas por etapa
+podem incluir tentativas repetidas ou sobrepostas. O tempo total inclui
+intervalos entre retomadas de execuções finalizadas. As figuras são geradas
+em uma chamada posterior e ficam fora desse histórico. Para medir essa
+chamada no shell Bash, use `time experiment plots .`.
