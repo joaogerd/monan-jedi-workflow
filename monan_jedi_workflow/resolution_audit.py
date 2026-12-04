@@ -42,7 +42,9 @@ def audit_resolution(recipe: str | Path, resolution: str) -> list[str]:
     for key in ("mesh", "bmatrix", "mesh_id", "levels", "cycle", "observations"):
         if key not in profile or profile[key] in (None, "", []):
             problems.append(f"resolution_profiles.{resolution}.{key} is missing")
-    if resolution != "240km" and not profile.get("science_source"):
+    if resolution != descriptor["defaults"].get("resolution") and not (
+        profile.get("science_source") or profile.get("bind_geometry")
+    ):
         problems.append(f"{resolution} needs a complete science_source directory")
         return problems
     settings = {"profile": profile}
@@ -55,6 +57,15 @@ def audit_resolution(recipe: str | Path, resolution: str) -> list[str]:
         if not (source / name).is_file():
             problems.append(f"missing required scientific file: {name}")
     if problems:
+        return problems
+    if profile.get("bind_geometry"):
+        from .scientific_parameters import geometry_replacements, timestep_replacements
+        try:
+            edits = geometry_replacements(source, descriptor.get("geometry_template_mesh"), profile)
+            timestep_replacements(source, profile.get("timestep") or 1,
+                                  edits=edits, same_mesh_inner=True)
+        except (ValueError, OSError) as error:
+            problems.append(str(error))
         return problems
     if resolution != "240km":
         # An independent non-reference science tree must not silently carry

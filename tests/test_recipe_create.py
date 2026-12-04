@@ -222,3 +222,27 @@ def test_timestep_override_fails_before_case_creation_for_inconsistent_templates
     with pytest.raises(ValueError, match="different original config_dt"):
         create_experiment(case, recipe_source=science, settings=settings)
     assert not case.exists()
+
+
+def test_shared_science_60km_geometry_and_timing(tmp_path, monkeypatch):
+    import monan_jedi_workflow.experiment_start as module
+
+    source, descriptor = load_recipe("mpas-jedi-3dvar")
+    settings = resolve_settings(descriptor, overrides={"resolution": "60km", "timestep": 300})
+    monkeypatch.setattr(module, "load_project_site", lambda *a, **kw: (None, {}))
+    monkeypatch.setattr(module, "render_environment", lambda *a, **kw: "#!/bin/sh\n")
+    case = tmp_path / "case-60km"
+    create_experiment(case, recipe_source=source, settings=settings)
+    science = case / "science"
+    for path in science.rglob("*"):
+        if path.is_file() and path.suffix in {".in", ".yaml"}:
+            assert "10242" not in path.read_text(), path
+    jedi = yaml.safe_load((science / "jedi.yaml").read_text())["jedi"]
+    assert jedi["variables"]["model_tstep"] == "PT5M0S"
+    assert jedi["analysis_base_state"]["template_fields_target"] == "templateFields.163842.nc"
+    assert jedi["variables"]["bmatrix_root"].endswith("x1.163842_60km/55levels")
+    assert jedi["pbs"]["mpiprocs"] == 128
+    assert "config_dt = 300" in (science / "templates/namelist.atmosphere.inner.in").read_text()
+    assert "config_len_disp = 60000.0" in (
+        science / "templates/namelist.atmosphere.cycling.in"
+    ).read_text()

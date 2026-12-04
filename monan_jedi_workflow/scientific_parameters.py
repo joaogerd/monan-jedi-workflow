@@ -19,28 +19,32 @@ _FULL_RESOLUTION_TEMPLATES = (
 _DT = re.compile(r"(?m)^([ \t]*config_dt[ \t]*=[ \t]*)([0-9]+(?:\.[0-9]+)?)([ \t]*(?:!.*)?)$")
 
 
-def timestep_replacements(science_source: Path, timestep: int) -> dict[str, str]:
+def timestep_replacements(science_source: Path, timestep: int, *, edits=None, same_mesh_inner=False) -> dict[str, str]:
     """Build exact timestep changes; reject partially incompatible recipes.
 
-    Only the four full-resolution MPAS templates participate. The finer inner
-    grid has a separate timestep and must be supplied by the science recipe.
+    The inner timestep is changed only for the shared single-mesh contract.
     """
     if type(timestep) is not int or timestep <= 0:
         raise ValueError("MPAS timestep must be a positive integer in seconds")
     root = Path(science_source)
     originals: dict[str, tuple[str, str]] = {}
-    for relative in _FULL_RESOLUTION_TEMPLATES:
+    templates = _FULL_RESOLUTION_TEMPLATES
+    if same_mesh_inner:
+        templates += ("templates/namelist.atmosphere.inner.in",)
+    for relative in templates:
         path = root / relative
         if not path.is_file():
             raise ValueError(f"MPAS timestep override needs scientific template: {relative}")
-        text = path.read_text(encoding="utf-8")
+        text = (edits or {}).get(relative)
+        if text is None:
+            text = path.read_text(encoding="utf-8")
         matches = list(_DT.finditer(text))
         if len(matches) != 1:
             raise ValueError(
                 f"MPAS timestep override needs exactly one config_dt in {relative}"
             )
         originals[relative] = (text, matches[0][2])
-    if len({float(entry[1]) for entry in originals.values()}) != 1:
+    if len({float(originals[name][1]) for name in _FULL_RESOLUTION_TEMPLATES}) != 1:
         raise ValueError(
             "MPAS full-resolution templates have different original config_dt; "
             "supply a compatible custom science recipe instead of guessing"
@@ -51,7 +55,55 @@ def timestep_replacements(science_source: Path, timestep: int) -> dict[str, str]
     }
 
 
-def apply_timestep(science_root: Path, replacements: dict[str, str]) -> None:
+def apply_science_edits(science_root: Path, replacements: dict[str, str]) -> None:
     """Materialize the validated replacements in a new experiment copy only."""
     for relative, content in replacements.items():
         (Path(science_root) / relative).write_text(content, encoding="utf-8")
+
+
+def geometry_replacements(source: Path, template_mesh: str, profile: dict) -> dict[str, str]:
+    """Bind MPAS filenames and resolution-dependent diffusion in a shared science tree."""
+    mesh_id = profile["mesh_id"]
+    for name in (template_mesh, mesh_id):
+        if not isinstance(name, str) or not re.fullmatch(r"x[0-9]+\.[0-9]+", name):
+            raise ValueError("Shared MPAS science requires mesh IDs such as x1.163842")
+    length = profile.get("diffusion_length_m")
+    if type(length) is not int or length <= 0:
+        raise ValueError("Geometry binding requires a positive diffusion_length_m")
+    ranks = profile.get("mpi_ranks")
+    if type(ranks) is not int or ranks <= 0:
+        raise ValueError("Geometry binding requires positive mpi_ranks")
+
+    levels = profile.get("levels")
+    if type(levels) is not int or levels <= 0:
+        raise ValueError("Geometry binding requires positive levels")
+
+    result = {}
+    mesh = re.compile(r"(?<![\w.])" + re.escape(template_mesh) + r"(?=\.)")
+    fields = re.compile(r"(?<![\w.])templateFields\." + template_mesh.split(".")[1] + r"(?=\.nc)")
+    diffusion = re.compile(r"(?m)^([ \t]*config_len_disp[ \t]*=[ \t]*)[0-9]+(?:\.[0-9]+)?")
+    for path in source.rglob("*"):
+        if not path.is_file() or path.suffix not in {".yaml", ".in"}:
+            continue
+        relative = path.relative_to(source).as_posix()
+        original = path.read_text(encoding="utf-8")
+        updated = re.sub(
+            mesh.pattern + r"\.graph\.info\.part\.[0-9]+(?![0-9])",
+            f"{mesh_id}.graph.info.part.{ranks}", original,
+        )
+        updated = mesh.sub(mesh_id, updated)
+        updated = fields.sub("templateFields." + mesh_id.split(".")[1], updated)
+        if relative in (*_FULL_RESOLUTION_TEMPLATES, "templates/namelist.atmosphere.inner.in"):
+            updated, count = diffusion.subn(lambda m: m[1] + f"{length}.0", updated)
+            if count != 1:
+                raise ValueError(f"Expected one config_len_disp in {relative}")
+        if relative == "initialization/templates/namelist.init_atmosphere.in":
+            updated, count = re.subn(
+                r"(?m)^([ \t]*config_nvertlevels[ \t]*=[ \t]*)[0-9]+",
+                lambda match: match[1] + str(levels), updated,
+            )
+            if count != 1:
+                raise ValueError(f"Expected one config_nvertlevels in {relative}")
+        if updated != original:
+            result[relative] = updated
+    return result

@@ -98,16 +98,17 @@ def resolve_settings(recipe: dict, *, config: Path | None = None, overrides: dic
     if not set(settings["observations"]).issubset(supported):
         raise ValueError("Selected observations are not declared by the recipe; "
                          "a compatible converter and UFO configuration is required")
-    # Strict contract: do not silently reinterpret the tested 240 km science
-    # files as another mesh or change its numerical/observation assumptions.
-    if res != "240km":
-        # New scientific resolutions are supported through a complete
-        # per-resolution science directory; nominal resolution alone is unsafe.
-        if not profile.get("science_source") or not profile.get("mesh_id"):
-            raise ValueError(
-                f"Resolution {res} needs a complete science_source and mesh_id "
-                "in its recipe resolution profile; refusing 240 km reuse"
-            )
+    template_mesh = recipe.get("geometry_template_mesh")
+    if profile.get("bind_geometry"):
+        if profile.get("science_source") or not template_mesh or not profile.get("mesh_id"):
+            raise ValueError("Geometry binding requires a shared science tree and explicit mesh IDs")
+        settings["geometry_template_mesh"] = template_mesh
+        if settings.get("timestep") is None:
+            raise ValueError("This profile requires an explicit timestep in seconds")
+    elif res != recipe["defaults"].get("resolution") and (
+        not profile.get("science_source") or not profile.get("mesh_id")
+    ):
+        raise ValueError(f"Resolution {res} needs a complete science_source and mesh_id")
     if settings.get("levels") != profile.get("levels", 55):
         raise ValueError("Requested levels require a matching profile with compatible science templates")
     if settings.get("cycle") != profile.get("cycle", "PT6H"):
@@ -118,7 +119,9 @@ def resolve_settings(recipe: dict, *, config: Path | None = None, overrides: dic
         raise ValueError("background_offset_hours must be an integer strictly inside the cycle")
     if set(settings["observations"]) != set(profile.get("observations", ["conv", "gpsro"])):
         raise ValueError("Requested observations require matching converter/UFO templates in the profile")
-    if settings.get("mesh") != profile["mesh"]:
+    if not isinstance(settings.get("mesh"), str) or not settings["mesh"].strip():
+        raise ValueError("mesh must be a nonempty mesh directory path")
+    if not profile.get("bind_geometry") and settings["mesh"] != profile.get("mesh"):
         raise ValueError("Custom mesh requires a matching resolution profile and MPAS/JEDI templates")
     # The covariance directory is a JEDI runtime input; users may select a
     # different B for the SAME mesh/level contract. Its existence/contents are
@@ -130,9 +133,9 @@ def resolve_settings(recipe: dict, *, config: Path | None = None, overrides: dic
         if type(timestep) is not int or timestep <= 0:
             raise ValueError("timestep must be a positive integer in seconds")
         cycle_seconds = interval_hours * 3600
-        if timestep > cycle_seconds or cycle_seconds % timestep:
+        if cycle_seconds % timestep or (offset * 3600) % timestep:
             raise ValueError(
-                "timestep must divide the scientific cycle duration exactly; "
+                "timestep must divide the scientific cycle duration and background offset exactly; "
                 "review the MPAS namelists and stability before production runs"
             )
     return settings

@@ -33,8 +33,8 @@ GFS/observations. Installation of the Python package does not install them.
 
 ### Parameters
 
-- `--resolution`: resolution profile (240km currently bundled; additional
-  profiles must provide validated assets and science templates)
+- `--resolution`: resolution profile (240km reference and 60km JACI pilot; additional
+  profiles must supply compatible assets and templates)
 - `--levels`: number of vertical levels (55 in reference; custom values require
   corresponding grids and compatible configuration)
 - `--cycle`, `--duration`: requested cycle and period; the MPAS reference
@@ -76,3 +76,11 @@ not apply blind string substitutions to 240 km files.
 A profile is an explicit declaration of compatibility, not a substitute for
 a scientific validation run. The default distributed recipe includes only
 the validated-reference 240 km descriptor.
+
+The JACI 60 km pilot opts into shared science with `bind_geometry: true`.
+A shared profile explicitly declares `mesh_id`, `mesh`, `bmatrix`,
+`mpi_ranks`, `levels`, `diffusion_length_m` and a timestep (in the profile
+or via `--timestep`). The recipe declares `geometry_template_mesh`, the
+mesh ID used in its source filenames. This route assumes the same mesh
+for inner and outer geometry and a uniform single-node MPI allocation.
+Use a complete `science_source` for a different scientific contract.

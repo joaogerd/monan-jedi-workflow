@@ -128,15 +128,18 @@ def create_experiment(destination, *, pbs_queue=None, pbs_walltime=None, runtime
     recipe = Path(recipe_source) if recipe_source is not None else Path(__file__).resolve().parent / 'recipes/mpas-jedi-3dvar/science'
     # Check the complete scientific template contract BEFORE creating the
     # experiment; never modify an installed recipe or an existing case.
-    timestep_edits = {}
-    if settings.get('timestep') is not None:
-        from .scientific_parameters import timestep_replacements
-        timestep_edits = timestep_replacements(recipe, settings['timestep'])
+    from .scientific_parameters import apply_science_edits, geometry_replacements, timestep_replacements
+    edits = {}
+    binds_geometry = bool(settings.get('geometry_template_mesh'))
+    if binds_geometry:
+        edits = geometry_replacements(recipe, settings['geometry_template_mesh'], profile)
+    timestep = settings.get('timestep')
+    if timestep is not None:
+        edits.update(timestep_replacements(recipe, timestep, edits=edits,
+                                           same_mesh_inner=binds_geometry))
     shutil.copytree(recipe, root / 'science')
     science = root / 'science'
-    if timestep_edits:
-        from .scientific_parameters import apply_timestep
-        apply_timestep(science, timestep_edits)
+    apply_science_edits(science, edits)
     for relative, key in [('jedi.yaml','jedi'), ('mpas.yaml','mpas'), ('obs2ioda.yaml','obs2ioda'),
                           ('initialization/mpas.yaml','mpas'), ('initialization/mpas_init.yaml','mpas_init'),
                           ('initialization/wps.yaml','wps')]:
@@ -151,6 +154,9 @@ def create_experiment(destination, *, pbs_queue=None, pbs_walltime=None, runtime
             cfg['variables']['bmatrix_root'] = settings['bmatrix']
         initial = relative.startswith('initialization/')
         if key == 'jedi':
+            if timestep is not None:
+                minutes, seconds = divmod(timestep, 60)
+                cfg['variables']['model_tstep'] = f'PT{minutes}M{seconds}S'
             # The first-cycle switch controls initial vs cycling background
             # selection; keeping the catalog's September date here silently
             # breaks every other experiment period.
@@ -208,6 +214,18 @@ def create_experiment(destination, *, pbs_queue=None, pbs_walltime=None, runtime
                     cfg['pbs']['queue'] = pbs_queue
                 if stage_name == 'mpas' and pbs_walltime is not None:
                     cfg['pbs']['walltime'] = pbs_walltime
+        if binds_geometry and key in {'mpas', 'mpas_init', 'jedi'}:
+            pbs = cfg['pbs']
+            ranks = profile['mpi_ranks']
+            if machine_profile is None:
+                pbs.update(select=1, ncpus=ranks, mpiprocs=ranks)
+            if pbs['select'] != 1 or pbs['mpiprocs'] != ranks:
+                raise ValueError(f'{relative}: PBS must allocate {ranks} MPI ranks on one node')
+            if key == 'mpas':
+                cfg['forecast_contract']['mpi_ranks'] = ranks
+            partition = f'{mesh_id}.graph.info.part.{ranks}'
+            if not any(link['target'] == partition for link in cfg['links']):
+                raise ValueError(f'{relative}: science templates need partition {partition}')
         write(path, doc)
     # Validate scientific timing before modifying the copied configs.
     jedi_contract = yaml.safe_load((science / 'jedi.yaml').read_text())['jedi']['cycle']
@@ -304,6 +322,11 @@ def create_experiment(destination, *, pbs_queue=None, pbs_walltime=None, runtime
     (root / 'environment.sh').write_text(render_environment(
         root, site_profile=site_profile,
         allow_legacy_discovery=machine_profile is None,
+        scientific_roots={
+            variable: settings[key]
+            for key, variable in (('mesh', 'MONAN_MESH_ROOT'), ('bmatrix', 'MONAN_BMATRIX_ROOT'))
+            if settings.get(key) and not settings[key].startswith('${')
+        },
     ))
     # Legacy optional worker wrapper kept for compatibility. The exported
     # simpleWorkflow DAG now runs native stage apps on the login node and does
