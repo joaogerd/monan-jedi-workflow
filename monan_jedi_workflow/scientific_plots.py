@@ -183,7 +183,11 @@ def render(report: dict, output: Path) -> list[str]:
                 axes[1].legend(loc="upper right", ncol=2, frameon=False)
                 axes[2].plot(times, count, color=BLUE, lw=1.9, marker="o", ms=4,
                              mfc="white")
-                axes[2].set_ylabel("Pares QC=0")
+                axes[2].set_ylabel("Observações usadas\nem O−B e O−A")
+                fig.text(.09, .022,
+                         "Amostra comum ao background e à análise: valores válidos com QC = 0"
+                         " em todos os grupos de controle usados.",
+                         color=MUTED, fontsize=9)
                 axes[2].yaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
                 time_axis(axes[2], times)
                 for axis in axes:
