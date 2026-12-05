@@ -384,4 +384,53 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                 save(fig, output, f"jedi_cost_components_{detailed}")
                 plt.close(fig)
                 names.append(f"jedi_cost_components_{detailed}.png")
+
+                fig, combined = plt.subplots(figsize=(12.2, 6.7))
+                fig.subplots_adjust(left=.10, right=.89, bottom=.24, top=.77)
+                title = ("Convergência da função custo e da norma do resíduo"
+                         if len(residuals) > 1 else "Convergência da função custo")
+                heading(fig, title, f"Ciclo {dates([detailed])[0]:%d/%m/%Y %HZ}"
+                        f" • redução de J = {detail_reduction:.1f}%", left=.10)
+                iterations = [row["iteration"] for row in detail]
+                component = {
+                    key: np.array([float("nan") if row[key] is None else row[key]
+                                   for row in detail])
+                    for key in ("J", "Jb", "JoJc")
+                }
+                combined.fill_between(iterations, component["Jb"], component["JoJc"],
+                                      color=BLUE, alpha=.12, label="Faixa entre Jb e Jo + Jc")
+                for key, label, color, style, marker in (
+                        ("J", "J", BLUE, "-", "o"),
+                        ("Jb", "Jb", "#d97706", "--", "s"),
+                        ("JoJc", "Jo + Jc", TEAL, "-.", "^")):
+                    combined.plot(iterations, component[key], color=color, ls=style,
+                                  lw=2, marker=marker, ms=5, mfc="white", label=label)
+                if np.isfinite(component["J"][0]):
+                    combined.axhline(component["J"][0], color=MUTED, ls=":", lw=1,
+                                     label="J inicial")
+                handles, labels = combined.get_legend_handles_labels()
+                if len(residuals) > 1:
+                    right = combined.twinx()
+                    line, = right.plot(iterations, [float("nan") if row["residual_norm"] is None
+                                                    else row["residual_norm"] for row in detail],
+                                       color="#b45385", ls=":", lw=2, marker="D", ms=4,
+                                       label="Norma do resíduo")
+                    right.set_ylabel("Norma do resíduo (log JEDI)")
+                    right.spines["top"].set_visible(False)
+                    handles.append(line)
+                    labels.append(line.get_label())
+                combined.set_ylim(bottom=0)
+                combined.yaxis.set_major_locator(MaxNLocator(nbins=6))
+                combined.yaxis.set_major_formatter(FuncFormatter(
+                    lambda value, _: f"{value / 1000:g} mil".replace(".", ",")
+                ))
+                combined.set(xlabel="Iteração do minimizador DRPCG",
+                             ylabel="Custo JEDI", xticks=iterations)
+                combined.grid(axis="y", color=GRID, alpha=.65)
+                fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(.5, .04),
+                           frameon=False, ncol=3, fontsize=9)
+                stem = f"jedi_cost_combined_{detailed}"
+                save(fig, output, stem)
+                plt.close(fig)
+                names.append(f"{stem}.png")
     return names
