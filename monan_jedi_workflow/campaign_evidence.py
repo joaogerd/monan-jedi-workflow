@@ -323,47 +323,114 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                         for row in rows_by_cycle[cycle])), None)
             if detailed is not None:
                 detail = sorted(rows_by_cycle[detailed], key=lambda row: row["iteration"])
-                fig, ax = plt.subplots(figsize=(12.2, 6.2))
-                fig.subplots_adjust(left=.09, right=.975, bottom=.14, top=.80)
+                fig, (top, bottom) = plt.subplots(
+                    2, 1, figsize=(12.2, 8.0), sharex=True,
+                    gridspec_kw={"height_ratios": [1.45, 1]},
+                )
+                fig.subplots_adjust(left=.10, right=.91, bottom=.12, top=.78, hspace=.42)
                 detail_reduction = next(r["reduction_percent"]
                                         for r in evidence["convergence"]
                                         if r["cycle"] == detailed)
                 heading(fig, "Função custo — decomposição por iteração",
                         f"Ciclo {dates([detailed])[0]:%d/%m/%Y %HZ}"
                         f" • redução de J = {detail_reduction:.1f}%"
-                        f" • componentes extraídas do log JEDI", left=.09)
-                x = [r["iteration"] for r in detail]
-                for key, label, color, line in (
-                        ("J", "J — total", BLUE, "-"),
-                        ("Jb", "Jb — background", "#d97706", "--"),
-                        ("JoJc", "Jo + Jc — observações e restrições", TEAL, "-.")):
-                    points = [(r["iteration"], r[key]) for r in detail
-                              if r[key] is not None]
-                    if not points:
-                        continue
-                    ax.plot([p[0] for p in points], [p[1] for p in points],
-                            color=color, ls=line, lw=2.3, marker="o", ms=5,
-                            mfc="white", mew=1.5, label=label)
+                        f" • componentes extraídas do log JEDI", left=.10)
+                for axis, key, label, color, line, marker in (
+                        (top, "J", "J — total", BLUE, "-", "o"),
+                        (top, "JoJc", "Jo + Jc", TEAL, "-.", "^"),
+                        (bottom, "Jb", "Jb — background", "#d97706", "-", "o")):
+                    axis.plot([r["iteration"] for r in detail],
+                              [float("nan") if r[key] is None else r[key] for r in detail],
+                              color=color, ls=line, lw=2.3, marker=marker, ms=5,
+                              mfc="white", mew=1.5, label=label)
+                top.set_title("Custo total J e componente Jo + Jc", loc="left", fontweight="bold")
+                bottom.set_title("Componente Jb — escala própria", loc="left", fontweight="bold")
+                from matplotlib.ticker import FuncFormatter, MaxNLocator
+
+                top.set_ylim(bottom=0)
+                bottom.set_ylim(bottom=0)
+                top.yaxis.set_major_locator(MaxNLocator(nbins=6))
+                top.yaxis.set_major_formatter(
+                    FuncFormatter(lambda value, _: f"{value / 1000:g} mil".replace(".", ","))
+                )
+                fractions = [abs(r["Jb"] / r["J"]) for r in detail
+                             if r["Jb"] is not None and r["J"] not in (None, 0)]
+                if fractions:
+                    maximum = f"{100 * max(fractions):.3f}".replace(".", ",")
+                    top.text(.02, .08, f"Jb/J chegou a {maximum}% em módulo neste ciclo",
+                             transform=top.transAxes, color=MUTED, fontsize=9)
+                top.set_ylabel("Custo JEDI")
+                bottom.set_ylabel("Custo JEDI")
                 residuals = [(r["iteration"], r["residual_norm"]) for r in detail
                              if r["residual_norm"] is not None]
+                handles, labels = top.get_legend_handles_labels()
                 if len(residuals) > 1:
-                    ax2 = ax.twinx()
-                    ax2.plot([p[0] for p in residuals], [p[1] for p in residuals],
-                             color="#b45385", ls=":", lw=2,
-                             marker="D", ms=4, label="Norma do resíduo")
-                    ax2.set_ylabel("Norma do resíduo (log JEDI)")
-                    ax2.spines["top"].set_visible(False)
-                    lines1, labels1 = ax.get_legend_handles_labels()
-                    lines2, labels2 = ax2.get_legend_handles_labels()
-                    ax.legend(lines1 + lines2, labels1 + labels2,
-                              loc="upper right", frameon=False, fontsize=9)
-                else:
-                    ax.legend(loc="upper right", frameon=False, fontsize=9)
-                ax.set_xlabel("Iteração do minimizador DRPCG")
-                ax.set_ylabel("Função custo (unidades do JEDI)")
-                ax.set_xticks(x)
-                ax.grid(axis="y", color=GRID, alpha=.65, lw=.8)
+                    residual_axis = top.twinx()
+                    residual_line, = residual_axis.plot(
+                        [p[0] for p in residuals], [p[1] for p in residuals],
+                        color="#b45385", ls=":", lw=2, marker="D", ms=4,
+                        label="Norma do resíduo",
+                    )
+                    residual_axis.set_ylabel("Norma do resíduo (log JEDI)")
+                    residual_axis.spines["top"].set_visible(False)
+                    handles.append(residual_line)
+                    labels.append(residual_line.get_label())
+                top.legend(handles, labels, loc="upper right", frameon=False, fontsize=9)
+                bottom.legend(loc="upper left", frameon=False, fontsize=9)
+                bottom.set_xlabel("Iteração do minimizador DRPCG")
+                bottom.set_xticks([r["iteration"] for r in detail])
+                for axis in (top, bottom):
+                    axis.grid(axis="y", color=GRID, alpha=.65, lw=.8)
                 save(fig, output, f"jedi_cost_components_{detailed}")
                 plt.close(fig)
                 names.append(f"jedi_cost_components_{detailed}.png")
+
+                fig, combined = plt.subplots(figsize=(12.2, 6.7))
+                fig.subplots_adjust(left=.10, right=.89, bottom=.24, top=.77)
+                title = ("Convergência da função custo e da norma do resíduo"
+                         if len(residuals) > 1 else "Convergência da função custo")
+                heading(fig, title, f"Ciclo {dates([detailed])[0]:%d/%m/%Y %HZ}"
+                        f" • redução de J = {detail_reduction:.1f}%", left=.10)
+                iterations = [row["iteration"] for row in detail]
+                component = {
+                    key: np.array([float("nan") if row[key] is None else row[key]
+                                   for row in detail])
+                    for key in ("J", "Jb", "JoJc")
+                }
+                combined.fill_between(iterations, component["Jb"], component["JoJc"],
+                                      color=BLUE, alpha=.12, label="Faixa entre Jb e Jo + Jc")
+                for key, label, color, style, marker in (
+                        ("J", "J", BLUE, "-", "o"),
+                        ("Jb", "Jb", "#d97706", "--", "s"),
+                        ("JoJc", "Jo + Jc", TEAL, "-.", "^")):
+                    combined.plot(iterations, component[key], color=color, ls=style,
+                                  lw=2, marker=marker, ms=5, mfc="white", label=label)
+                if np.isfinite(component["J"][0]):
+                    combined.axhline(component["J"][0], color=MUTED, ls=":", lw=1,
+                                     label="J inicial")
+                handles, labels = combined.get_legend_handles_labels()
+                if len(residuals) > 1:
+                    right = combined.twinx()
+                    line, = right.plot(iterations, [float("nan") if row["residual_norm"] is None
+                                                    else row["residual_norm"] for row in detail],
+                                       color="#b45385", ls=":", lw=2, marker="D", ms=4,
+                                       label="Norma do resíduo")
+                    right.set_ylabel("Norma do resíduo (log JEDI)")
+                    right.spines["top"].set_visible(False)
+                    handles.append(line)
+                    labels.append(line.get_label())
+                combined.set_ylim(bottom=0)
+                combined.yaxis.set_major_locator(MaxNLocator(nbins=6))
+                combined.yaxis.set_major_formatter(FuncFormatter(
+                    lambda value, _: f"{value / 1000:g} mil".replace(".", ",")
+                ))
+                combined.set(xlabel="Iteração do minimizador DRPCG",
+                             ylabel="Custo JEDI", xticks=iterations)
+                combined.grid(axis="y", color=GRID, alpha=.65)
+                fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(.5, .04),
+                           frameon=False, ncol=3, fontsize=9)
+                stem = f"jedi_cost_combined_{detailed}"
+                save(fig, output, stem)
+                plt.close(fig)
+                names.append(f"{stem}.png")
     return names

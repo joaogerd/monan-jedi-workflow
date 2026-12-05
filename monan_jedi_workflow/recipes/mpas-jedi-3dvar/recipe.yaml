@@ -2,6 +2,7 @@ schema_version: 1
 name: mpas-jedi-3dvar
 description: MPAS-JEDI 3DVar/FGAT scientific reference, 240 km baseline
 science_source: science
+geometry_template_mesh: x1.10242
 defaults:
   resolution: 240km
   levels: 55
@@ -21,4 +22,15 @@ resolution_profiles:
     levels: 55
     cycle: PT6H
     background_offset_hours: 3
+    observations: [conv, gpsro]
+  60km:
+    bind_geometry: true
+    mesh: /p/projetos/monan_das/share/MONAN-JEDI-Data/meshes/quasi_uniform/x1.163842_60km
+    bmatrix: /p/projetos/monan_das/share/MONAN-JEDI-Data/covariance/x1.163842_60km/55levels
+    mesh_id: x1.163842
+    mpi_ranks: 128
+    levels: 55
+    cycle: PT6H
+    background_offset_hours: 3
+    diffusion_length_m: 60000
     observations: [conv, gpsro]

@@ -70,7 +70,8 @@ def test_campaign_evidence_complete_and_pngs(tmp_path):
     output = root / "diagnostics" / "figures"
     figures = render_evidence(result, output)
     assert figures == ["campaign_completion.png", "jedi_cost_convergence.png",
-                       "jedi_cost_components_20260130T000000Z.png"]
+                       "jedi_cost_components_20260130T000000Z.png",
+                       "jedi_cost_combined_20260130T000000Z.png"]
     assert all((output / name).stat().st_size > 0 for name in figures)
     assert all((output / name.replace(".png", ".pdf")).stat().st_size > 0 for name in figures)
     assert all((output / name.replace(".png", ".svg")).stat().st_size > 0 for name in figures)

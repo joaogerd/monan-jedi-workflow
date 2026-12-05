@@ -239,14 +239,22 @@ para os 29 horários, sem alterar o experimento original. A verificação
 os ciclos dessa campanha, além do GFS de inicialização. A execução ainda
 exige insumos reais, executáveis científicos e recursos PBS suficientes.
 
-A troca nominal de resolução **não** reutiliza a configuração de 240 km:
-`--resolution 60km` somente é admitido quando a receita possui um
-perfil de resolução com seus próprios arquivos científicos completos.
-Na distribuição atual, apenas 240 km tem um perfil embutido. As alterações
-de intervalo temporal, níveis verticais, matriz B, passo de tempo e seleção
-de observações também dependem de receitas científicas compatíveis; as
-alterações ainda não suportadas falham explicitamente durante o `create`.
-Consulte [o README da receita](../monan_jedi_workflow/recipes/mpas-jedi-3dvar/README.md).
+Para o piloto de **60 km no JACI**, escolha o perfil explicitamente e informe
+o passo de tempo em segundos. Por exemplo, para testar 300 s:
+
+```bash
+experiment create "$WORKSPACE/experiments/pilot-60km-20260130" \
+  --workspace "$WORKSPACE" --resolution 60km --timestep 300 \
+  --start 2026-01-30T00:00:00Z --duration PT6H
+```
+
+O perfil seleciona a malha `x1.163842`, 55 níveis, 128 ranks e a matriz B
+de 60 km no MONAN-JEDI-Data. O passo de tempo é aplicado à previsão e à
+trajetória MPAS/JEDI. Este caso exige validação científica no JACI.
+
+Para adicionar outras malhas, declare os recursos e parâmetros no perfil.
+Uma configuração que mude o contrato científico pode fornecer sua própria
+árvore `science_source`. Consulte [o README da receita](../monan_jedi_workflow/recipes/mpas-jedi-3dvar/README.md).
 
 ## 5. Verificar os dados antes de gastar horas de JACI
 

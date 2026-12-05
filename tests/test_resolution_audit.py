@@ -14,8 +14,12 @@ def test_reference_resolution_static_audit_passes():
     assert audit_resolution("mpas-jedi-3dvar", "240km") == []
 
 
+def test_bundled_60km_static_audit_passes():
+    assert audit_resolution("mpas-jedi-3dvar", "60km") == []
+
+
 def test_missing_resolution_is_explicit(capsys):
-    assert _experiment(["recipes", "audit", "mpas-jedi-3dvar", "--resolution", "60km"]) == 2
+    assert _experiment(["recipes", "audit", "mpas-jedi-3dvar", "--resolution", "15km"]) == 2
     assert "No scientific resolution_profiles entry" in capsys.readouterr().out
 
 

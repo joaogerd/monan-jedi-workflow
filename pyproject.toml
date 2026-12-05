@@ -43,4 +43,4 @@ testpaths = ["tests"]
 
 
 [tool.setuptools.package-data]
-monan_jedi_workflow = ["catalog/**/*", "recipes/**/*"]
+monan_jedi_workflow = ["catalog/**/*", "recipes/**/*", "data/ne_110m_coastline.json"]

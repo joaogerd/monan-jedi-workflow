@@ -350,7 +350,8 @@ def save_project_site(root: Path, *, environ: dict[str, str] | None = None) -> P
 
 def render_environment(root: Path, *, environ: dict[str, str] | None = None,
                        site_profile: dict | None = None,
-                       allow_legacy_discovery: bool = True) -> str:
+                       allow_legacy_discovery: bool = True,
+                       scientific_roots: dict[str, str] | None = None) -> str:
     """Render explicit site values without relying on JACI discovery.
 
     The legacy route retains historical JACI heuristics by default.
@@ -367,6 +368,7 @@ def render_environment(root: Path, *, environ: dict[str, str] | None = None,
             **{k: Path(v) for k, v in site_profile.get("environment", {}).items()},
         }
         defaults.update(profile_values)
+    profile_values.update(scientific_roots or {})
     if not allow_legacy_discovery:
         # Fail before writing a misleading environment.sh: explicitly
         # configured machine cases may not inherit missing scientific roots
@@ -392,7 +394,7 @@ def render_environment(root: Path, *, environ: dict[str, str] | None = None,
         origin = "existing export" if selected else "existing site path"
         if key in profile_values:
             selected = str(profile_values[key])
-            lines.append(f'# {key}: declared by site.yaml')
+            lines.append(f'# {key}: declared by experiment configuration')
             lines.append(f'export {key}=' + shlex.quote(selected))
             continue
         if not selected and candidate and candidate.is_dir():

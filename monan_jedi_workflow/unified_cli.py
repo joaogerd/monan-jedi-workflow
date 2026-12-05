@@ -17,6 +17,7 @@ def _usage() -> int:
         "  experiment create DEST --recipe NAME [--machine YAML | --site YAML] [--start UTC] [--duration P7D] [--resolution 240km] [--config YAML]\n"
         "  experiment recipes list|show NAME_OR_PATH\n"
         "  experiment recipes audit NAME_OR_PATH --resolution 60km\n"
+        "  experiment timing [CASE] [--output DIR]\n"
         "  experiment plots [CASE] [--output DIR] [--variables NAMES]\n"
         "  experiment check|export campaign.yaml\n"
         "  experiment validate|plan|run|status workflow.yaml\n"
@@ -35,6 +36,9 @@ def _experiment(argv: list[str]) -> int:
     if not argv or argv[0] in {"-h", "--help"}:
         return _usage()
     action, *args = argv
+    if action == "timing":
+        from .campaign_timing import main as timing_main
+        return timing_main(args)
     if action == "plots":
         from .scientific_plots import main as plots_main
         return plots_main(args)
