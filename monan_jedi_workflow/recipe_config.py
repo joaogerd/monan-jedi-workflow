@@ -59,7 +59,7 @@ def resolve_settings(recipe: dict, *, config: Path | None = None, overrides: dic
     # Named resolution profiles provide a compatible set of scientific assets.
     user = _read(Path(config)) if config is not None else {}
     explicit = {k: v for k, v in (overrides or {}).items() if v is not None}
-    unknown = (set(user) | set(explicit)) - set(defaults)
+    unknown = (set(user) | set(explicit)) - (set(defaults) | {"inner_loops", "gradient_reduction"})
     if unknown:
         raise ValueError(f"Unknown recipe setting(s): {', '.join(sorted(unknown))}")
     settings.update(user)
@@ -138,6 +138,17 @@ def resolve_settings(recipe: dict, *, config: Path | None = None, overrides: dic
                 "timestep must divide the scientific cycle duration and background offset exactly; "
                 "review the MPAS namelists and stability before production runs"
             )
+    inner = settings.get("inner_loops")
+    if inner is not None and (
+        not isinstance(inner, list) or not inner
+        or any(type(count) is not int or count < 1 for count in inner)
+    ):
+        raise ValueError("inner_loops must contain a positive integer for each outer loop")
+    reduction = settings.get("gradient_reduction")
+    if reduction is not None and (
+        type(reduction) not in {float, int} or not 0 < reduction < 1
+    ):
+        raise ValueError("gradient_reduction must be between 0 and 1")
     return settings
 
 
