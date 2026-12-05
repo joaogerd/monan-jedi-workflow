@@ -295,6 +295,46 @@ A receita curta tem **9 tarefas de inicialização e 15 tarefas cíclicas**: OBS
 
 Durante a campanha, use outro terminal com `qstat -u "$USER"`; não lance outro `run` enquanto o controlador estiver ativo.
 
+### 6.1. Executar independente do terminal e compartilhar o acompanhamento
+
+Com a versão do simpleWorkflow que oferece `--detach`, ative o ambiente científico,
+entre no diretório do experimento e inicie:
+
+```bash
+source ./environment.sh
+experiment run workflow.yaml --detach
+```
+
+O próprio swf inicia o controlador numa sessão independente do sistema operacional,
+sem `nohup`, `tmux` ou `&`. O comando confirma o início e informa nó de login, PID e
+log. Depois disso, pode fechar o terminal. Os jobs científicos continuam usando o
+PBS nativo. A confirmação de início não significa conclusão da campanha.
+
+Em outro terminal, inclusive de outra pessoa com permissão de leitura na área
+compartilhada do experimento:
+
+```bash
+cd /caminho/compartilhado/do/experimento
+experiment monitor workflow.yaml
+# Alternativa sem interface interativa:
+experiment status workflow.yaml
+```
+
+O monitor requer `simpleworkflow[tui]`. Vários monitores podem acompanhar o mesmo
+estado; fechá-los não encerra o controlador. O controlador permanece no nó de login
+original, mas os monitores podem acessar o estado por outro nó com o mesmo filesystem.
+Não conceda permissões amplas para permitir acesso; use as permissões autorizadas
+para a equipe. Se usou `--workdir`, informe o mesmo diretório em todos os comandos.
+
+O status e o monitor mostram o controlador e seu sinal periódico de atividade.
+Após 15 segundos sem atualização, aparece `UNRESPONSIVE`, exigindo verificar o nó
+e os jobs existentes antes de uma retomada. O log fica em
+`.simpleworkflow/controller.log`. Essa execução resiste à queda do SSH, mas não à
+reinicialização do nó, encerramento administrativo de processos ou falha do workflow.
+Não há reinício automático. Confirme a política de processos dos nós de login da JACI.
+Não atualize a instalação durante campanhas ativas.
+
+
 ## 7. Se falhar: um comando de diagnóstico
 
 ```bash
