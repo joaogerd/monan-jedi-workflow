@@ -347,12 +347,11 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                 bottom.set_title("Componente Jb — escala própria", loc="left", fontweight="bold")
                 top.set_ylabel("Custo JEDI")
                 bottom.set_ylabel("Custo JEDI")
-                top.legend(loc="upper right", frameon=False, fontsize=9)
                 residuals = [(r["iteration"], r["residual_norm"]) for r in detail
                              if r["residual_norm"] is not None]
-                handles, labels = bottom.get_legend_handles_labels()
+                handles, labels = top.get_legend_handles_labels()
                 if len(residuals) > 1:
-                    residual_axis = bottom.twinx()
+                    residual_axis = top.twinx()
                     residual_line, = residual_axis.plot(
                         [p[0] for p in residuals], [p[1] for p in residuals],
                         color="#b45385", ls=":", lw=2, marker="D", ms=4,
@@ -362,7 +361,8 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                     residual_axis.spines["top"].set_visible(False)
                     handles.append(residual_line)
                     labels.append(residual_line.get_label())
-                bottom.legend(handles, labels, loc="upper left", frameon=False, fontsize=9)
+                top.legend(handles, labels, loc="upper right", frameon=False, fontsize=9)
+                bottom.legend(loc="upper left", frameon=False, fontsize=9)
                 bottom.set_xlabel("Iteração do minimizador DRPCG")
                 bottom.set_xticks([r["iteration"] for r in detail])
                 for axis in (top, bottom):
