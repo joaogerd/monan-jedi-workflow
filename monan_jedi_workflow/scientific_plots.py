@@ -283,17 +283,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--variables", default=None,
                         help="Comma-separated IODA variable names; default: all compatible")
-    parser.add_argument("--spatial-reference-240", type=Path, metavar="CASE",
+    reference = parser.add_mutually_exclusive_group()
+    reference.add_argument("--spatial-reference", type=Path, metavar="CASE",
+                           help="Compare two experiments on the same mesh")
+    parser.add_argument("--spatial-mesh", type=Path, help="Shared native mesh NetCDF")
+    parser.add_argument("--spatial-labels", nargs=2, metavar=("REFERENCE", "EXPERIMENT"))
+    reference.add_argument("--spatial-reference-240", type=Path, metavar="CASE",
                         help="Compare the current 60 km case to this 240 km case")
     parser.add_argument("--spatial-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ; default: first analysis")
     parser.add_argument("--spatial-levels", nargs="+", type=int, metavar="HPA")
     parser.add_argument("--mesh-240", type=Path, help="Native 240 km mesh NetCDF")
     parser.add_argument("--mesh-60", type=Path, help="Native 60 km mesh NetCDF")
     args = parser.parse_args(argv)
-    if args.spatial_reference_240 is None and any(
+    if args.spatial_reference is not None and (args.mesh_240 or args.mesh_60):
+        parser.error("Use --spatial-mesh with --spatial-reference")
+    if args.spatial_reference is None and (args.spatial_mesh or args.spatial_labels):
+        parser.error("--spatial-mesh and --spatial-labels require --spatial-reference")
+    if args.spatial_reference is None and args.spatial_reference_240 is None and any(
             value is not None for value in
             (args.spatial_cycle, args.spatial_levels, args.mesh_240, args.mesh_60)):
-        parser.error("Spatial options require --spatial-reference-240")
+        parser.error("Spatial options require a spatial reference")
     root = args.experiment.expanduser().resolve()
     destination = args.output or root / "diagnostics" / "figures"
     wanted = ({s.strip() for s in args.variables.split(",") if s.strip()}
@@ -301,15 +310,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         report = collect(root, wanted)
         spatial = None
-        if args.spatial_reference_240 is not None:
+        if args.spatial_reference is not None or args.spatial_reference_240 is not None:
             cycle = args.spatial_cycle or report["cycles"][0]
             if cycle not in report["cycles"]:
                 raise ValueError(f"Ciclo espacial {cycle} fora do calendário da campanha")
+            reference_case = args.spatial_reference or args.spatial_reference_240
             spatial = {
-                "case_240": (args.spatial_reference_240.expanduser().resolve(), args.mesh_240),
-                "case_60": (root, args.mesh_60), "cycle": cycle,
+                "case_240": (reference_case.expanduser().resolve(), args.spatial_mesh or args.mesh_240),
+                "case_60": (root, args.spatial_mesh or args.mesh_60), "cycle": cycle,
                 "levels_hpa": args.spatial_levels or [850, 500],
             }
+            if args.spatial_reference is not None:
+                spatial.update(shared_mesh=True, labels=args.spatial_labels)
         figures = render(report, destination, spatial=spatial)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         print(f"[ERRO] Não foi possível gerar figuras: {error}", file=sys.stderr)

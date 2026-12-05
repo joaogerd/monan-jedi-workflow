@@ -116,7 +116,7 @@ def increments(case, cycle, stamp, levels, mesh=None):
             sources.append((mesh, *read_geometry(ds)))
     coordinates = [(path, coords) for path, coords, _ in sources if coords is not None]
     if not coordinates:
-        raise ValueError(f"{case}: latCell/lonCell ausentes. Informe o NetCDF da malha com --mesh-240 ou --mesh-60.")
+        raise ValueError(f"{case}: latCell/lonCell ausentes. Informe o NetCDF da malha do experimento.")
     reference, (lat, lon) = coordinates[0]
     if before.shape != after.shape or len(lat) != before.shape[-1]:
         raise ValueError(f"{case}: dimensões incompatíveis entre A, B e a malha")
@@ -147,7 +147,7 @@ def common_limit(samples):
     return limit or float(combined.max()) or 0.01
 
 
-def plot_pair(states, level_index, hpa, when, output, coastlines):
+def plot_pair(states, level_index, hpa, when, output, coastlines, resolutions, labels, prefix):
     subplot_kw, scatter_kw = {}, {}
     coast_segments = []
     if coastlines:
@@ -178,8 +178,8 @@ def plot_pair(states, level_index, hpa, when, output, coastlines):
         below = any(np.any(values < -limit) for values in samples)
         above = any(np.any(values > limit) for values in samples)
         extend = "both" if below and above else "min" if below else "max" if above else "neither"
-        for col, ((lon, lat, _), values, resolution) in enumerate(
-                zip(states, samples, (240, 60))):
+        for col, ((lon, lat, _), values, resolution, case_label) in enumerate(
+                zip(states, samples, resolutions, labels)):
             axis = grid[row, col]
             if subplot_kw:
                 axis.set_global()
@@ -202,11 +202,12 @@ def plot_pair(states, level_index, hpa, when, output, coastlines):
             artist = axis.scatter(lon[mask], lat[mask], c=values[mask], cmap=INCREMENT_COLORS,
                                   vmin=-limit, vmax=limit, s=34000 / len(lat),
                                   linewidths=0, rasterized=True, **scatter_kw)
-            axis.set_title(f"{label} · {resolution} km", color=INK, fontsize=11)
+            axis.set_title(f"{label} · {case_label}", color=INK, fontsize=11)
             absolute = np.abs(values[mask])
             statistics.append({
                 "cycle_utc": when.strftime("%Y%m%dT%H%M%SZ"),
                 "pressure_hpa": hpa, "variable": FIELDS[row][0], "units": unit,
+                **({"case": case_label} if resolutions[0] == resolutions[1] else {}),
                 "resolution_km": resolution, "valid_cells": absolute.size,
                 "rms": float(np.sqrt(np.mean(absolute ** 2))),
                 "p98_abs": float(np.percentile(absolute, 98)),
@@ -216,14 +217,14 @@ def plot_pair(states, level_index, hpa, when, output, coastlines):
         fig.colorbar(artist, ax=grid[row, :].tolist(), orientation="horizontal",
                      shrink=.55, aspect=36, pad=.015, label=f"Incremento ({unit})",
                      extend=extend)
-    stem = output / f"incrementos_240_60km_{hpa}hPa_{when:%Y%m%dT%H%M%SZ}"
+    stem = output / f"{prefix}_{hpa}hPa_{when:%Y%m%dT%H%M%SZ}"
     for suffix in (".png", ".pdf", ".svg"):
         fig.savefig(stem.with_suffix(suffix), dpi=200)
     plt.close(fig)
     return statistics
 
 
-def render_increments(case_240, case_60, cycle, levels_hpa, output, *, coastlines=True):
+def render_increments(case_240, case_60, cycle, levels_hpa, output, *, coastlines=True, shared_mesh=False, labels=None):
     """Render the selected analysis cycle and return PNG names and the CSV name."""
     when = datetime.strptime(cycle, "%Y%m%dT%H%M%SZ")
     if not levels_hpa or any(not 0 < hpa <= 1100 for hpa in levels_hpa):
@@ -232,16 +233,27 @@ def render_increments(case_240, case_60, cycle, levels_hpa, output, *, coastline
     stamp = when.strftime("%Y-%m-%d_%H.%M.%S")
     states = [increments(case, cycle, stamp, levels, mesh)
               for case, mesh in (case_240, case_60)]
-    for (lon, _, _), cells in zip(states, (10242, 163842)):
-        if len(lon) != cells:
-            raise ValueError(f"Esperadas {cells} células, encontradas {len(lon)}")
+    if shared_mesh:
+        if any(not np.array_equal(a, b) for a, b in zip(states[0][:2], states[1][:2])):
+            raise ValueError("As coordenadas das duas rodadas precisam coincidir")
+        resolutions = (60, 60) if len(states[0][0]) == 163842 else ("", "")
+        prefix = "incrementos_mesma_malha"
+        labels = labels or ("Referência", "Experimento")
+    else:
+        resolutions = (240, 60)
+        prefix = "incrementos_240_60km"
+        labels = ("240 km", "60 km")
+    if not shared_mesh:
+        for (lon, _, _), cells in zip(states, (10242, 163842)):
+            if len(lon) != cells:
+                raise ValueError(f"Esperadas {cells} células, encontradas {len(lon)}")
     output.mkdir(parents=True, exist_ok=True)
     statistics = []
     figures = []
     for index, hpa in enumerate(levels_hpa):
-        statistics.extend(plot_pair(states, index, hpa, when, output, coastlines))
-        figures.append(f"incrementos_240_60km_{hpa}hPa_{cycle}.png")
-    csv_path = output / f"incrementos_240_60km_{cycle}_estatisticas.csv"
+        statistics.extend(plot_pair(states, index, hpa, when, output, coastlines, resolutions, labels, prefix))
+        figures.append(f"{prefix}_{hpa}hPa_{cycle}.png")
+    csv_path = output / f"{prefix}_{cycle}_estatisticas.csv"
     with csv_path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(statistics[0]))
         writer.writeheader()

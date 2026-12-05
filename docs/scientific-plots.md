@@ -149,3 +149,16 @@ estado não contém as coordenadas de célula. O diagnóstico grava PNG, PDF,
 SVG e CSV de estatísticas em `diagnostics/figures/spatial/` e registra os
 produtos no manifesto. As linhas de costa Natural Earth são incluídas com o
 pacote. Cartopy é opcional para a projeção Robinson.
+
+### Comparação entre experimentos na mesma malha
+
+Passe a rodada de referência em `--spatial-reference` e o NetCDF da malha
+compartilhada em `--spatial-mesh`. Os rótulos seguem a ordem referência e
+experimento.
+
+```bash
+experiment plots "$CASO_2_OUTER" \
+  --spatial-reference "$CASO_1_OUTER" --spatial-mesh "$MALHA_60" \
+  --spatial-labels "1 outer · 10 inner" "2 outer · 50/100 inner" \
+  --spatial-cycle 20260206T000000Z --spatial-levels 850 500
+```
