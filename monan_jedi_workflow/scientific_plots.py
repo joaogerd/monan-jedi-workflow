@@ -67,7 +67,7 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
     root = root.expanduser().resolve()
     cycles = _expected_cycles(root)
     rows = []
-    qc, profiles, cases = [], [], []
+    qc, profiles, cases, latitude = [], [], [], []
     missing = []
     skipped = []
     for cycle in cycles:
@@ -95,11 +95,13 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
                                     "error": str(error)})
                     continue
                 if monitoring:
-                    from .scientific_monitoring import profile_rows
+                    from .scientific_monitoring import latitude_rows, profile_rows
                     record = {"cycle": cycle, "observer": observer, "variable": variable}
                     qc.extend(record | item for item in result["qc_counts"])
                     if result["n"]:
-                        profiles.extend(profile_rows(record | {"units": result["units"]}, result))
+                        record["units"] = result["units"]
+                        profiles.extend(profile_rows(record, result))
+                        latitude.extend(latitude_rows(record, result))
                         if cycle == monitoring_cycle:
                             cases.append(record | result)
                 if not result["n"]:
@@ -113,7 +115,7 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
             "cycles": cycles, "rows": rows, "missing": missing, "skipped": skipped,
             "method": "paired ObsValue-hofx0/hofx1; finite values; EffectiveQC intersection 0",
             "interpretation": "observation fit only; not forecast skill",
-            **({"monitoring": (qc, profiles, cases, monitoring_cycle)} if monitoring else {})}
+            **({"monitoring": (qc, profiles, cases, monitoring_cycle, latitude)} if monitoring else {})}
 
 
 def render(report: dict, output: Path, *, spatial: dict | None = None,
@@ -216,12 +218,13 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
     generated.extend(render_evidence(evidence, output, cost_cycle=cost_cycle))
     summary = {key: val for key, val in report.items() if key not in ("rows", "monitoring")}
     if "monitoring" in report:
-        from .scientific_monitoring import render_monitoring
-        qc, profiles, cases, selected = report["monitoring"]
+        from .scientific_monitoring import render_latitude, render_monitoring
+        qc, profiles, cases, selected, latitude = report["monitoring"]
         outputs = render_monitoring(output / "monitoring", qc, profiles, evidence, selected, cases)
+        outputs.extend(render_latitude(output / "monitoring", latitude, report["cycles"]))
         generated.extend(f"monitoring/{name}" for name in outputs)
         summary["monitoring"] = {"qc_records": len(qc), "profile_records": len(profiles),
-                                 "detail_cycle": selected, "detail_records": len(cases)}
+                                 "latitude_records": len(latitude), "detail_cycle": selected, "detail_records": len(cases)}
     by_outer = {}
     for row in evidence["convergence"]:
         by_outer.setdefault(row["outer_loop"], []).append(row)

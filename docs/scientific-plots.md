@@ -193,3 +193,12 @@ gera histogramas e mapas dos desvios disponíveis para o ciclo selecionado.
   o primeiro resíduo registrado, cuja iteração está no CSV. Essa série
   descreve o resíduo disponível no log. A identificação do critério de
   parada exige a métrica testada pela versão instalada do minimizador.
+
+As figuras `latitude_column_*.png` mostram latitude × tempo, incluindo ciclos
+sem dados. As figuras `latitude_pressure_*.png`, `latitude_impactHeightRO_*.png`
+ou `latitude_height_*.png` agregam os pares no período por camada e latitude.
+Cada figura contém RMSE O−B, RMSE O−A, a diferença O−A menos O−B entre os
+RMSEs e o número de pares. Células sem pares ficam em branco.
+`latitude_statistics.csv` preserva contagem, somas e somas dos quadrados por
+ciclo e faixa de 10°, permitindo agregar outras janelas sem reler o IODA.
+As linhas de coluna e as linhas por camada representam agregações distintas.

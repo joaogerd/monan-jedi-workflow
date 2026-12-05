@@ -27,23 +27,9 @@ def profile_rows(record, result):
     lon = (lon + 180) % 360 - 180
     regions = {"Global": np.ones(result["n"], bool),
                "América do Sul": (lat >= -60) & (lat <= 15) & (lon >= -90) & (lon <= -30)}
-    names = ("impactHeightRO", "height") if record["observer"] == "gnssro" else (
-        ("pressure",) if record["observer"] == "sondes" else ())
-    for name in names:
-        if name not in coords:
-            continue
-        values, units = coords[name]
-        unit = units.strip().lower()
-        if name == "pressure" and unit in ("pa", "hpa", "mb", "mbar"):
-            values = values / 100 if unit == "pa" else values
-            edges = [0, 50, 100, 200, 300, 500, 700, 850, 925, 1000, 1100]
-            vertical_unit = "hPa"
-        elif name != "pressure" and unit in ("m", "km"):
-            values = values / 1000 if unit == "m" else values
-            edges = [0, 2, 5, 8, 12, 16, 20, 25, 30, 40, 60, 100]
-            vertical_unit = "km"
-        else:
-            continue
+    vertical = vertical_coordinate(record["observer"], coords)
+    if vertical is not None:
+        name, vertical_unit, values, edges = vertical
         for region, area in regions.items():
             for low, high in zip(edges, edges[1:]):
                 mask = area & (values >= low) & (values < high)
@@ -53,7 +39,28 @@ def profile_rows(record, result):
                 yield {**record, "region": region, "coordinate": name, "vertical_unit": vertical_unit,
                        "lower": low, "upper": high, "n": len(b), "sum_omb": float(b.sum()),
                        "sum_oma": float(a.sum()), "ss_omb": float(b @ b), "ss_oma": float(a @ a)}
-        break
+
+
+def vertical_coordinate(observer, coords):
+    names = ("impactHeightRO", "height") if observer == "gnssro" else (
+        ("pressure",) if observer == "sondes" else ())
+    for name in names:
+        if name not in coords:
+            continue
+        values, units = coords[name]
+        unit = units.strip().lower()
+        if name == "pressure" and unit in ("pa", "hpa", "mb", "mbar"):
+            values = values / 100 if unit == "pa" else values
+            edges = PRESSURE_EDGES
+            vertical_unit = "hPa"
+        elif name != "pressure" and unit in ("m", "km"):
+            values = values / 1000 if unit == "m" else values
+            edges = HEIGHT_EDGES
+            vertical_unit = "km"
+        else:
+            continue
+        return name, vertical_unit, values, edges
+    return None
 
 
 def grouped(rows, *keys):
@@ -208,3 +215,102 @@ def render_monitoring(output, qc, profiles, evidence, selected=None, cases=()):
 
 def slug(*parts):
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", "_".join(parts))
+
+
+LATITUDE_EDGES = np.arange(-90, 91, 10)
+PRESSURE_EDGES = [0, 50, 100, 200, 300, 500, 700, 850, 925, 1000, 1100]
+HEIGHT_EDGES = [0, 2, 5, 8, 12, 16, 20, 25, 30, 40, 60, 100]
+STATISTICS = ("n", "sum_omb", "sum_oma", "ss_omb", "ss_oma")
+
+
+def latitude_rows(record, result):
+    """Accumulate paired departures by cycle, latitude and optional layer."""
+    coords = result["coordinates"]
+    if "latitude" not in coords:
+        return
+    lat = coords["latitude"][0]
+    b, a = result["omb"], result["oma"]
+    valid_lat = np.isfinite(lat) & (np.abs(lat) <= 90)
+    bands = np.clip(np.searchsorted(LATITUDE_EDGES, lat, side="right") - 1, 0, 17)
+    vertical = vertical_coordinate(record["observer"], coords)
+    partitions = [("column", "", np.zeros(len(lat), dtype=int), [0, 1], valid_lat)]
+    if vertical is not None:
+        name, unit, values, edges = vertical
+        layers = np.searchsorted(edges, values, side="right") - 1
+        partitions.append((name, unit, layers, edges, valid_lat & (layers >= 0) & (layers < len(edges) - 1)))
+    for coordinate, unit, layers, edges, valid in partitions:
+        size = len(edges) - 1
+        index = bands[valid] * size + layers[valid]
+        values = (None, b[valid], a[valid], b[valid] ** 2, a[valid] ** 2)
+        counts, *moments = (np.bincount(index, weights=w) for w in values)
+        for cell in np.flatnonzero(counts):
+            band, layer = divmod(cell, size)
+            yield {**record, "coordinate": coordinate, "vertical_unit": unit,
+                   "lat_lower": int(LATITUDE_EDGES[band]), "lat_upper": int(LATITUDE_EDGES[band + 1]),
+                   "lower": edges[layer] if unit else "", "upper": edges[layer + 1] if unit else "",
+                   "n": int(counts[cell]), **{k: float(m[cell]) for k, m in zip(STATISTICS[1:], moments)}}
+
+
+def render_latitude(output, rows, cycles):
+    from matplotlib.colors import LogNorm
+    from matplotlib.dates import date2num
+
+    write_csv(output / "latitude_statistics.csv", rows)
+    figures = []
+    with style() as plt:
+        for (observer, variable, units, coordinate, vertical_unit), cells in grouped(
+            rows, "observer", "variable", "units", "coordinate", "vertical_unit"
+        ).items():
+            is_time = coordinate == "column"
+            if is_time:
+                times = dates(cycles)
+                centers = date2num(times)
+                mid = (centers[1:] + centers[:-1]) / 2
+                start = centers[0] - (mid[0] - centers[0] if len(mid) else .125)
+                end = centers[-1] + (centers[-1] - mid[-1] if len(mid) else .125)
+                x, y = np.r_[start, mid, end], LATITUDE_EDGES
+                x_index = {cycle: i for i, cycle in enumerate(cycles)}
+            else:
+                x = LATITUDE_EDGES
+                y = PRESSURE_EDGES if vertical_unit == "hPa" else HEIGHT_EDGES
+            n, sb, sa = np.zeros((3, len(y) - 1, len(x) - 1))
+            for cell in cells:
+                band = np.searchsorted(LATITUDE_EDGES, cell["lat_lower"])
+                i, j = (band, x_index[cell["cycle"]]) if is_time else (
+                    np.searchsorted(y, cell["lower"]), band)
+                n[i, j] += cell["n"]
+                sb[i, j] += cell["ss_omb"]
+                sa[i, j] += cell["ss_oma"]
+            denominator = np.where(n > 0, n, np.nan)
+            b, a = np.sqrt(sb / denominator), np.sqrt(sa / denominator)
+            difference = a - b
+            rmse_max = float(np.nanmax([a, b])) or 1
+            delta_max = float(np.nanmax(np.abs(difference))) or 1
+            fig, axes = plt.subplots(2, 2, sharex=True, sharey=True, figsize=(12, 7), layout="constrained")
+            for ax, panel, title, cmap, limits, label in zip(
+                axes.flat, (b, a, difference, denominator),
+                ("RMSE O−B", "RMSE O−A", "RMSE O−A menos RMSE O−B", "Pares válidos"),
+                ("viridis", "viridis", "RdBu_r", "cividis"),
+                ({"vmin": 0, "vmax": rmse_max}, {"vmin": 0, "vmax": rmse_max},
+                 {"vmin": -delta_max, "vmax": delta_max}, {"norm": LogNorm(1, max(2, n.max()))}),
+                (units, units, units, "Observações"),
+            ):
+                artist = ax.pcolormesh(x, y, panel, cmap=cmap, **limits)
+                ax.set_title(title)
+                fig.colorbar(artist, ax=ax, label=label)
+            if is_time:
+                for ax in axes[-1]:
+                    time_axis(ax, times)
+            else:
+                for ax in axes[-1]:
+                    ax.set_xlabel("Latitude (°)")
+                if vertical_unit == "hPa":
+                    axes[0, 0].invert_yaxis()
+            for ax in axes[:, 0]:
+                ax.set_ylabel("Latitude (°)" if is_time else f"{coordinate} ({vertical_unit})")
+            fig.suptitle(f"{observer} · {variable} · {cycles[0]} a {cycles[-1]}")
+            stem = slug("latitude", coordinate, observer, variable)
+            save(fig, output, stem)
+            plt.close(fig)
+            figures.append(f"{stem}.png")
+    return figures
