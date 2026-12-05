@@ -103,7 +103,7 @@ def collect(root: Path, wanted: set[str] | None = None) -> dict:
             "interpretation": "observation fit only; not forecast skill"}
 
 
-def render(report: dict, output: Path) -> list[str]:
+def render(report: dict, output: Path, *, spatial: dict | None = None) -> list[str]:
     """Write CSV, JSON and one PNG per observer/variable with paired samples."""
     output.mkdir(parents=True, exist_ok=True)
     with (output / "paired_feedback.csv").open("w", newline="") as stream:
@@ -211,6 +211,18 @@ def render(report: dict, output: Path) -> list[str]:
             / len(evidence["convergence"]) if evidence["convergence"] else None),
         "gaps": evidence["gaps"],
     }
+    if spatial is not None:
+        from .spatial_plots import render_increments
+
+        spatial_dir = output / "spatial"
+        maps, statistics = render_increments(**spatial, output=spatial_dir)
+        generated.extend(f"spatial/{name}" for name in maps)
+        summary["spatial_increments"] = {
+            "cycle_utc": spatial["cycle"],
+            "pressure_hpa": spatial["levels_hpa"],
+            "figures": [f"spatial/{name}" for name in maps],
+            "statistics": f"spatial/{statistics}",
+        }
     summary["figures"] = generated
     summary["paired_records"] = len(report["rows"])
     (output / "manifest.json").write_text(
@@ -241,6 +253,9 @@ def render(report: dict, output: Path) -> list[str]:
         "",
     ]
     lines.extend(f"- {name}" for name in generated)
+    if spatial is not None:
+        csv_link = summary["spatial_increments"]["statistics"]
+        lines.extend(["", f"[Estatísticas de incrementos espaciais]({csv_link})"])
     (output / "report.md").write_text("\n".join(lines) + "\n")
     return generated
 
@@ -252,14 +267,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--variables", default=None,
                         help="Comma-separated IODA variable names; default: all compatible")
+    parser.add_argument("--spatial-reference-240", type=Path, metavar="CASE",
+                        help="Compare the current 60 km case to this 240 km case")
+    parser.add_argument("--spatial-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ; default: first analysis")
+    parser.add_argument("--spatial-levels", nargs="+", type=int, metavar="HPA")
+    parser.add_argument("--mesh-240", type=Path, help="Native 240 km mesh NetCDF")
+    parser.add_argument("--mesh-60", type=Path, help="Native 60 km mesh NetCDF")
     args = parser.parse_args(argv)
+    if args.spatial_reference_240 is None and any(
+            value is not None for value in
+            (args.spatial_cycle, args.spatial_levels, args.mesh_240, args.mesh_60)):
+        parser.error("Spatial options require --spatial-reference-240")
     root = args.experiment.expanduser().resolve()
     destination = args.output or root / "diagnostics" / "figures"
     wanted = ({s.strip() for s in args.variables.split(",") if s.strip()}
               if args.variables else None)
     try:
         report = collect(root, wanted)
-        figures = render(report, destination)
+        spatial = None
+        if args.spatial_reference_240 is not None:
+            cycle = args.spatial_cycle or report["cycles"][0]
+            if cycle not in report["cycles"]:
+                raise ValueError(f"Ciclo espacial {cycle} fora do calendário da campanha")
+            spatial = {
+                "case_240": (args.spatial_reference_240.expanduser().resolve(), args.mesh_240),
+                "case_60": (root, args.mesh_60), "cycle": cycle,
+                "levels_hpa": args.spatial_levels or [850, 500],
+            }
+        figures = render(report, destination, spatial=spatial)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         print(f"[ERRO] Não foi possível gerar figuras: {error}", file=sys.stderr)
         return 2

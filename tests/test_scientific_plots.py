@@ -90,3 +90,30 @@ def test_render_png_csv_and_manifest(tmp_path):
     report = json.loads((out / "manifest.json").read_text())
     assert report["paired_records"] == 2
     assert report["figures"] == ["sondes_airTemperature.png"]
+
+
+def test_spatial_diagnostics_are_registered_in_manifest(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    from monan_jedi_workflow import spatial_plots
+
+    root = campaign(tmp_path)
+    reference = tmp_path / "reference"
+
+    def render_maps(*, case_240, case_60, cycle, levels_hpa, output):
+        assert case_240 == (reference, None)
+        assert case_60 == (root, None)
+        assert cycle == "20260130T000000Z"
+        assert levels_hpa == [850, 500]
+        assert output.name == "spatial"
+        output.mkdir()
+        (output / "increment.png").write_bytes(b"figure")
+        (output / "statistics.csv").write_text("rms\n")
+        return ["increment.png"], "statistics.csv"
+
+    monkeypatch.setattr(spatial_plots, "render_increments", render_maps)
+    assert main([str(root), "--spatial-reference-240", str(reference)]) == 0
+    out = root / "diagnostics/figures"
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["figures"] == ["spatial/increment.png"]
+    assert manifest["spatial_increments"]["statistics"] == "spatial/statistics.csv"
+    assert "spatial/statistics.csv" in (out / "report.md").read_text()

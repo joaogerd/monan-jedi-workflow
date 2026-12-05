@@ -131,3 +131,21 @@ podem incluir tentativas repetidas ou sobrepostas. O tempo total inclui
 intervalos entre retomadas de execuções finalizadas. As figuras são geradas
 em uma chamada posterior e ficam fora desse histórico. Para medir essa
 chamada no shell Bash, use `time experiment plots .`.
+
+## Mapas espaciais de incremento
+
+Para comparar uma campanha de 60 km com a rodada de referência de 240 km,
+use o mesmo `experiment plots` do diagnóstico:
+
+```bash
+experiment plots "$CASO_60" --spatial-reference-240 "$CASO_240" \
+  --mesh-240 "$MALHA_240" --mesh-60 "$MALHA_60"
+```
+
+Por padrão, são gerados mapas do primeiro ciclo em 850 e 500 hPa.
+Use `--spatial-cycle 20260130T000000Z` e `--spatial-levels 850 500` para
+escolher o ciclo e os níveis. As malhas externas são necessárias quando o
+estado não contém as coordenadas de célula. O diagnóstico grava PNG, PDF,
+SVG e CSV de estatísticas em `diagnostics/figures/spatial/` e registra os
+produtos no manifesto. As linhas de costa Natural Earth são incluídas com o
+pacote. Cartopy é opcional para a projeção Robinson.
