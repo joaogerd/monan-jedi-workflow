@@ -120,3 +120,34 @@ def test_cost_components_are_not_inferred_when_missing():
     assert result[2]["Jb"] is None
     assert result[2]["JoJc"] is None
     assert all(r["residual_norm"] is None for r in result)
+
+
+def test_multiple_outer_loops_have_separate_costs_and_figures(tmp_path):
+    pytest.importorskip("matplotlib")
+    root, cycles = _case(tmp_path)
+    log = root / "work" / "jedi" / cycles[0] / "jedi.stdout.log"
+    second = (
+        "CostFunction: Nonlinear J = 50\n"
+        "Quadratic cost function: J ( 1) = 45\n"
+        "Quadratic cost function: Jb ( 1) = 5\n"
+        "Quadratic cost function: JoJc ( 1) = 40\n"
+        "Norm of residual (1) = 0.2\n"
+        "Quadratic cost function: J ( 2) = 40\n"
+        "OOPS Ending\n"
+    )
+    log.write_text(log.read_text().replace("OOPS Ending\n", second))
+    evidence = collect_evidence(root, cycles)
+    rows = [row for row in evidence["convergence"] if row["cycle"] == cycles[0]]
+    assert [(row["outer_loop"], row["J_initial"], row["J_final"]) for row in rows] == [
+        (1, 100, 60), (2, 50, 40),
+    ]
+    components = [row for row in evidence["cost_components"]
+                  if row["cycle"] == cycles[0] and row["iteration"] == 1]
+    assert [(row["Jb"], row["residual_norm"]) for row in components] == [(10, None), (5, .2)]
+    output = root / "diagnostics/figures"
+    plots = render_evidence(evidence, output)
+    assert "jedi_cost_convergence_outer01.png" in plots
+    assert "jedi_cost_combined_20260130T000000Z_outer02.png" in plots
+    assert (output / "jedi_cost_iterations.csv").read_text().splitlines()[0].startswith(
+        "cycle,outer_loop,iteration,"
+    )

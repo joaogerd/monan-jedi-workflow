@@ -86,7 +86,7 @@ experiment.
 The total quadratic cost `Quadratic cost function: J (iter)` is extracted
 without conflating it with `Jb` or `JoJc`. If iteration zero is missing, the
 initial nonlinear `CostFunction: Nonlinear J` is used as in historical M3.
-Repeated outer-loop sequences are explicitly rejected, not spliced together.
+When the inner counter restarts at a nonlinear-cost boundary, the diagnostic reports costs separately by outer loop. The cost CSVs include an `outer_loop` column and multi-outer figures carry suffixes `_outer01`, `_outer02`, and so on. Each curve is normalized by its own initial cost. Ambiguous restarts are reported as gaps.
 Only real cost curves contribute to the figure. For incomplete manifests,
 missing logs or non-success SQLite states, the report retains the specific
 failure rather than depicting all-green continuity.

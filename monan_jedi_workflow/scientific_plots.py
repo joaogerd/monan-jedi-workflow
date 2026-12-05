@@ -201,14 +201,24 @@ def render(report: dict, output: Path, *, spatial: dict | None = None) -> list[s
     evidence = collect_evidence(Path(report["experiment"]), report["cycles"])
     generated.extend(render_evidence(evidence, output))
     summary = {key: val for key, val in report.items() if key != "rows"}
+    by_outer = {}
+    for row in evidence["convergence"]:
+        by_outer.setdefault(row["outer_loop"], []).append(row)
+    cost_cycles = {row["cycle"] for row in evidence["convergence"]}
+    nonmonotonic = {row["cycle"] for row in evidence["convergence"] if not row["monotonic"]}
     summary["operational_and_variational"] = {
         "campaign_complete": evidence["campaign_complete"],
         "workflow": evidence["workflow"],
-        "cycles_with_cost": len(evidence["convergence"]),
-        "cycles_monotonic": sum(row["monotonic"] for row in evidence["convergence"]),
+        "cycles_with_cost": len(cost_cycles),
+        "cycles_monotonic": len(cost_cycles - nonmonotonic),
+        "outer_loops": [
+            {"outer_loop": outer, "cycles": len(rows),
+             "mean_J_reduction_percent": sum(r["reduction_percent"] for r in rows) / len(rows)}
+            for outer, rows in sorted(by_outer.items())
+        ],
         "mean_J_reduction_percent": (
             sum(row["reduction_percent"] for row in evidence["convergence"])
-            / len(evidence["convergence"]) if evidence["convergence"] else None),
+            / len(evidence["convergence"]) if len(by_outer) == 1 else None),
         "gaps": evidence["gaps"],
     }
     if spatial is not None:
@@ -252,6 +262,12 @@ def render(report: dict, output: Path, *, spatial: dict | None = None) -> list[s
         "## Figuras",
         "",
     ]
+    if len(by_outer) > 1:
+        lines[9:9] = [
+            f"- Outer {row['outer_loop']}: {row['cycles']} ciclos, redução média de J "
+            f"{row['mean_J_reduction_percent']:.2f}%"
+            for row in op["outer_loops"]
+        ]
     lines.extend(f"- {name}" for name in generated)
     if spatial is not None:
         csv_link = summary["spatial_increments"]["statistics"]
