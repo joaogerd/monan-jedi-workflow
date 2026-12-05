@@ -137,6 +137,15 @@ def create_experiment(destination, *, pbs_queue=None, pbs_walltime=None, runtime
     if timestep is not None:
         edits.update(timestep_replacements(recipe, timestep, edits=edits,
                                            same_mesh_inner=binds_geometry))
+    if settings.get('inner_loops') is not None or settings.get('gradient_reduction') is not None:
+        from .scientific_parameters import minimization_template
+        relative = 'templates/variational.yaml'
+        source = edits.get(relative)
+        if source is None:
+            source = (recipe / relative).read_text(encoding='utf-8')
+        edits[relative] = minimization_template(
+            source, settings.get('inner_loops'), settings.get('gradient_reduction')
+        )
     shutil.copytree(recipe, root / 'science')
     science = root / 'science'
     apply_science_edits(science, edits)

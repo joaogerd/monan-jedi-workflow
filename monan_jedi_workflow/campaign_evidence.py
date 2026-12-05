@@ -104,6 +104,28 @@ def parse_cost(text: str) -> list[tuple[int, float]]:
     return values
 
 
+def split_outer_loops(text: str) -> list[str]:
+    """Use a nonlinear-cost boundary to separate restarted inner counters."""
+    lines = text.splitlines(keepends=True)
+    starts = [0]
+    previous = None
+    boundary = None
+    for index, line in enumerate(lines):
+        if _NONLINEAR.search(line):
+            boundary = index
+        total = _QUADRATIC.search(line)
+        if total is None:
+            continue
+        iteration = int(total[1])
+        if previous is not None and iteration <= previous:
+            if iteration not in (0, 1) or boundary is None:
+                raise ValueError("ambiguous outer loop boundary in JEDI log")
+            starts.append(boundary)
+        previous = iteration
+        boundary = None
+    return ["".join(lines[start:end]) for start, end in zip(starts, starts[1:] + [len(lines)])]
+
+
 def _manifest(root: Path, cycle: str, stage: str) -> tuple[dict | None, str | None]:
     path = root / "work" / stage / cycle / ".monan-jedi-workflow" / f"{stage}-validation.json"
     if not path.is_file():
@@ -171,20 +193,22 @@ def collect_evidence(root: Path, cycles: list[str]) -> dict:
             raw = log.read_text(errors="replace")
             if "OOPS Ending" not in raw:
                 raise ValueError("OOPS Ending marker missing")
-            curve = parse_cost(raw)
+            curves = [(block, parse_cost(block)) for block in split_outer_loops(raw)]
         except (OSError, ValueError) as ex:
             gaps.append({"cycle": cycle, "kind": "cost", "detail": str(ex)})
             continue
-        start, end = curve[0][1], curve[-1][1]
-        monotonic = all(right <= left for (_, left), (_, right) in zip(curve, curve[1:]))
-        convergence.append({"cycle": cycle, "iterations": curve[-1][0],
-                            "J_initial": start, "J_final": end,
-                            "reduction_percent": 100 * (1 - end/start),
-                            "monotonic": monotonic, "log": str(log),
-                            "log_sha256": hashlib.sha256(log.read_bytes()).hexdigest()})
-        iterations.extend({"cycle": cycle, "iteration": it, "J": cost,
-                           "J_normalized": cost/start} for it, cost in curve)
-        components.extend({"cycle": cycle, **record} for record in parse_cost_components(raw, curve))
+        digest = hashlib.sha256(log.read_bytes()).hexdigest()
+        for outer, (block, curve) in enumerate(curves, start=1):
+            start, end = curve[0][1], curve[-1][1]
+            monotonic = all(right <= left for (_, left), (_, right) in zip(curve, curve[1:]))
+            convergence.append({"cycle": cycle, "outer_loop": outer, "iterations": curve[-1][0],
+                                "J_initial": start, "J_final": end,
+                                "reduction_percent": 100 * (1 - end/start),
+                                "monotonic": monotonic, "log": str(log),
+                                "log_sha256": digest})
+            iterations.extend({"cycle": cycle, "outer_loop": outer, "iteration": it, "J": cost,
+                               "J_normalized": cost/start} for it, cost in curve)
+            components.extend({"cycle": cycle, "outer_loop": outer, **record} for record in parse_cost_components(block, curve))
     complete = bool(state["available"] and state["tasks_total"] and
                     state["tasks_total"] == state["tasks_success"] and
                     len(continuity) == len(cycles) and
@@ -193,7 +217,7 @@ def collect_evidence(root: Path, cycles: list[str]) -> dict:
             "convergence": convergence, "cost_iterations": iterations,
             "cost_components": components,
             "workflow": state, "campaign_complete": complete,
-            "gaps": gaps, "method": "historical M3 quadratic J, single outer loop; normalized J/J0"}
+            "gaps": gaps, "method": "quadratic J per outer loop; normalized by that loop's initial J"}
 
 
 def _csv(path: Path, fields: list[str], rows: list[dict]) -> None:
@@ -203,19 +227,24 @@ def _csv(path: Path, fields: list[str], rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
-def render_evidence(evidence: dict, output: Path) -> list[str]:
+def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = None) -> list[str]:
     """Write evidence tables and validated figures alongside existing plots."""
+    if cost_cycle is not None and not any(
+        row["cycle"] == cost_cycle and row["Jb"] is not None and row["JoJc"] is not None
+        for row in evidence.get("cost_components", [])
+    ):
+        raise ValueError(f"Ciclo {cost_cycle} sem componentes Jb e Jo + Jc no log JEDI")
     output.mkdir(parents=True, exist_ok=True)
     _csv(output / "campaign_completion.csv",
          ["cycle", "jedi_valid", "mpas_valid", "validated"], evidence["continuity"])
     _csv(output / "jedi_convergence.csv",
-         ["cycle", "iterations", "J_initial", "J_final", "reduction_percent",
+         ["cycle", "outer_loop", "iterations", "J_initial", "J_final", "reduction_percent",
           "monotonic", "log", "log_sha256"], evidence["convergence"])
     _csv(output / "jedi_cost_iterations.csv",
-         ["cycle", "iteration", "J", "J_normalized"], evidence["cost_iterations"])
+         ["cycle", "outer_loop", "iteration", "J", "J_normalized"], evidence["cost_iterations"])
     from .plot_style import GREEN, INK, GRID, MUTED, dates, heading, save, style, time_axis
     _csv(output / "jedi_cost_components.csv",
-         ["cycle", "iteration", "J", "Jb", "JoJc", "residual_norm"],
+         ["cycle", "outer_loop", "iteration", "J", "Jb", "JoJc", "residual_norm"],
          evidence.get("cost_components", []))
     names: list[str] = []
     with style() as plt:
@@ -260,22 +289,28 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
             save(fig, output, "campaign_completion")
             plt.close(fig)
             names.append("campaign_completion.png")
-        if evidence["convergence"]:
+        outer_loops = sorted({row["outer_loop"] for row in evidence["convergence"]})
+        for outer in outer_loops:
+            suffix = f"_outer{outer:02d}" if outer_loops != [1] else ""
+            convergence = [row for row in evidence["convergence"] if row["outer_loop"] == outer]
+            cost_iterations = [row for row in evidence["cost_iterations"] if row["outer_loop"] == outer]
+            cost_components = [row for row in evidence["cost_components"] if row["outer_loop"] == outer]
             from .plot_style import BLUE, TEAL
+            from matplotlib.ticker import MaxNLocator
             by_cycle: dict[str, list[dict]] = {}
-            for record in evidence["cost_iterations"]:
+            for record in cost_iterations:
                 by_cycle.setdefault(record["cycle"], []).append(record)
             ordered_cycles = sorted(by_cycle)
-            steps = sorted({r["iteration"] for r in evidence["cost_iterations"]})
+            steps = sorted({r["iteration"] for r in cost_iterations})
             curves = np.full((len(ordered_cycles), len(steps)), np.nan)
-            reductions = [r["reduction_percent"] for r in evidence["convergence"]]
-            monotonic = sum(bool(r["monotonic"]) for r in evidence["convergence"])
+            reductions = [r["reduction_percent"] for r in convergence]
+            monotonic = sum(bool(r["monotonic"]) for r in convergence)
 
             fig, ax = plt.subplots(figsize=(12.2, 6.2))
             fig.subplots_adjust(left=.09, right=.975, bottom=.14, top=.80)
             heading(fig, "Convergência da função custo",
                     f"{len(ordered_cycles)}/{evidence['cycles_expected']} ciclos com J disponível"
-                    f" • redução média = {float(np.mean(reductions)):.1f}%"
+                    f" • outer {outer} • redução média = {float(np.mean(reductions)):.1f}%"
                     f" • redução monotônica em {monotonic}/{len(ordered_cycles)} ciclos",
                     left=.09)
             for index, cycle in enumerate(ordered_cycles):
@@ -299,7 +334,7 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
             ax.axhline(1, color=MUTED, ls="--", lw=1, alpha=.6)
             ax.set_xlabel("Iteração do minimizador DRPCG")
             ax.set_ylabel("Função custo normalizada  J/J₀")
-            ax.set_xticks(steps)
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=10, integer=True))
             ax.grid(axis="y", color=GRID, alpha=.65, lw=.8)
             ax.legend(loc="upper right", frameon=False)
             ax.text(.015, .045,
@@ -308,18 +343,18 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                     transform=ax.transAxes, va="bottom", color=MUTED,
                     bbox={"boxstyle": "round,pad=.45", "facecolor": "white",
                           "edgecolor": GRID, "alpha": .95})
-            save(fig, output, "jedi_cost_convergence")
+            save(fig, output, f"jedi_cost_convergence{suffix}")
             plt.close(fig)
-            names.append("jedi_cost_convergence.png")
+            names.append(f"jedi_cost_convergence{suffix}.png")
 
-            # Separate detail figure, never imputing Jb/JoJc/residual. Pick
-            # first cycle with BOTH logged components, deterministic by time.
+            # Default to the first cycle with both logged components.
             rows_by_cycle: dict[str, list[dict]] = {}
-            for item in evidence.get("cost_components", []):
+            for item in cost_components:
                 rows_by_cycle.setdefault(item["cycle"], []).append(item)
             detailed = next(
                 (cycle for cycle in sorted(rows_by_cycle)
-                 if any(row["Jb"] is not None and row["JoJc"] is not None
+                 if (cost_cycle is None or cycle == cost_cycle)
+                 and any(row["Jb"] is not None and row["JoJc"] is not None
                         for row in rows_by_cycle[cycle])), None)
             if detailed is not None:
                 detail = sorted(rows_by_cycle[detailed], key=lambda row: row["iteration"])
@@ -329,11 +364,11 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                 )
                 fig.subplots_adjust(left=.10, right=.91, bottom=.12, top=.78, hspace=.42)
                 detail_reduction = next(r["reduction_percent"]
-                                        for r in evidence["convergence"]
+                                        for r in convergence
                                         if r["cycle"] == detailed)
                 heading(fig, "Função custo — decomposição por iteração",
                         f"Ciclo {dates([detailed])[0]:%d/%m/%Y %HZ}"
-                        f" • redução de J = {detail_reduction:.1f}%"
+                        f" • outer {outer} • redução de J = {detail_reduction:.1f}%"
                         f" • componentes extraídas do log JEDI", left=.10)
                 for axis, key, label, color, line, marker in (
                         (top, "J", "J — total", BLUE, "-", "o"),
@@ -378,19 +413,19 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                 top.legend(handles, labels, loc="upper right", frameon=False, fontsize=9)
                 bottom.legend(loc="upper left", frameon=False, fontsize=9)
                 bottom.set_xlabel("Iteração do minimizador DRPCG")
-                bottom.set_xticks([r["iteration"] for r in detail])
+                bottom.xaxis.set_major_locator(MaxNLocator(nbins=10, integer=True))
                 for axis in (top, bottom):
                     axis.grid(axis="y", color=GRID, alpha=.65, lw=.8)
-                save(fig, output, f"jedi_cost_components_{detailed}")
+                save(fig, output, f"jedi_cost_components_{detailed}{suffix}")
                 plt.close(fig)
-                names.append(f"jedi_cost_components_{detailed}.png")
+                names.append(f"jedi_cost_components_{detailed}{suffix}.png")
 
                 fig, combined = plt.subplots(figsize=(12.2, 6.7))
                 fig.subplots_adjust(left=.10, right=.89, bottom=.24, top=.77)
                 title = ("Convergência da função custo e da norma do resíduo"
                          if len(residuals) > 1 else "Convergência da função custo")
                 heading(fig, title, f"Ciclo {dates([detailed])[0]:%d/%m/%Y %HZ}"
-                        f" • redução de J = {detail_reduction:.1f}%", left=.10)
+                        f" • outer {outer} • redução de J = {detail_reduction:.1f}%", left=.10)
                 iterations = [row["iteration"] for row in detail]
                 component = {
                     key: np.array([float("nan") if row[key] is None else row[key]
@@ -425,11 +460,12 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                     lambda value, _: f"{value / 1000:g} mil".replace(".", ",")
                 ))
                 combined.set(xlabel="Iteração do minimizador DRPCG",
-                             ylabel="Custo JEDI", xticks=iterations)
+                             ylabel="Custo JEDI")
+                combined.xaxis.set_major_locator(MaxNLocator(nbins=10, integer=True))
                 combined.grid(axis="y", color=GRID, alpha=.65)
                 fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(.5, .04),
                            frameon=False, ncol=3, fontsize=9)
-                stem = f"jedi_cost_combined_{detailed}"
+                stem = f"jedi_cost_combined_{detailed}{suffix}"
                 save(fig, output, stem)
                 plt.close(fig)
                 names.append(f"{stem}.png")

@@ -107,3 +107,32 @@ def geometry_replacements(source: Path, template_mesh: str, profile: dict) -> di
         if updated != original:
             result[relative] = updated
     return result
+
+
+def minimization_template(text: str, inner_loops: list[int] | None,
+                          gradient_reduction: float | None) -> str:
+    """Repeat a single outer block while preserving JEDI runtime placeholders."""
+    section = re.search(r"(?m)^variational:[ \t]*\n(?:^[ \t].*\n)*", text)
+    if section is None:
+        raise ValueError("Missing variational section in JEDI template")
+    fragment = section[0]
+    iterations = re.search(r"(?m)^  iterations:[ \t]*\n((?:^  - .*\n|^    .*\n)+)", fragment)
+    if iterations is None:
+        raise ValueError("Missing variational.iterations in JEDI template")
+    block = iterations[1]
+    count_pattern = r"(?m)^(    ninner: )[0-9]+[ \t]*$"
+    tolerance_pattern = r"(?m)^(    gradient norm reduction: )\S+[ \t]*$"
+    entries = len(re.findall(r"(?m)^  - ", block))
+    if len(re.findall(count_pattern, block)) != entries or len(re.findall(tolerance_pattern, block)) != entries:
+        raise ValueError("Every outer loop must declare ninner and gradient norm reduction")
+    if gradient_reduction is not None:
+        block = re.sub(tolerance_pattern,
+                       lambda match: match[1] + f"{float(gradient_reduction):.11e}", block)
+    if inner_loops is not None:
+        if entries != 1:
+            raise ValueError("Changing outer loops requires a recipe with one reusable outer block")
+        block = "".join(re.sub(count_pattern, lambda match: match[1] + str(count), block)
+                        for count in inner_loops)
+    start = section.start() + iterations.start(1)
+    end = section.start() + iterations.end(1)
+    return text[:start] + block + text[end:]

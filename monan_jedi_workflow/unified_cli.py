@@ -131,6 +131,10 @@ def _experiment(argv: list[str]) -> int:
         parser.add_argument("--mesh", default=None)
         parser.add_argument("--bmatrix", default=None)
         parser.add_argument("--timestep", type=int, default=None)
+        parser.add_argument("--inner-loops", nargs="+", type=int, metavar="N",
+                            help="Maximum inner iterations for each outer loop")
+        parser.add_argument("--gradient-reduction", type=float, metavar="RATIO",
+                            help="DRPCG gradient norm target relative to its initial value")
         parser.add_argument("--mode", choices=("cold", "warm"), default=None,
                             help="Cold start; warm start requires a validated model restart and is not implemented yet")
         parser.add_argument("--start", "--date", dest="start",
@@ -164,6 +168,8 @@ def _experiment(argv: list[str]) -> int:
                     "mesh": opt.mesh,
                     "bmatrix": opt.bmatrix,
                     "timestep": opt.timestep,
+                    "inner_loops": opt.inner_loops,
+                    "gradient_reduction": opt.gradient_reduction,
                 }
             )
             if opt.end is not None:
