@@ -166,3 +166,30 @@ experiment plots "$CASO_2_OUTER" \
 Use `--cost-cycle YYYYMMDDTHHMMSSZ` para escolher o ciclo dos gráficos
 detalhados de decomposição e resíduo. A convergência agregada continua usando
 todos os ciclos, e `--spatial-cycle` seleciona os mapas independentemente.
+
+### Monitoramento da assimilação
+
+```bash
+experiment plots . --monitoring --monitoring-cycle 20260206T000000Z
+```
+
+A opção `--monitoring` analisa o feedback IODA e os logs existentes. Os
+produtos ficam em `diagnostics/figures/monitoring/` ou no subdiretório
+`monitoring/` de `--output`. Com `--monitoring-cycle`, o diagnóstico também
+gera histogramas e mapas dos desvios disponíveis para o ciclo selecionado.
+
+- `qc_counts.csv` conta valores observados válidos no feedback por grupo
+  EffectiveQC e código, incluindo flags ausentes. As figuras mostram o
+  denominador, QC = 0 e a fração aceita por grupo. Os códigos são preservados
+  como gravados no IODA.
+- `vertical_profiles.csv` registra contagens, somas e somas de quadrados dos
+  pares válidos por camada. Os perfis agregam viés e RMSE por observação.
+  Para radiossondas, usa pressão com unidade explícita. Para GNSS-RO, usa a
+  altura de impacto, ou altura quando esta é a coordenada disponível, com
+  a coordenada identificada no produto. Recortes global e América do Sul
+  (90°W–30°W, 60°S–15°N).
+- `minimizer_summary.csv` registra as iterações e o primeiro e último
+  resíduo efetivamente disponíveis por ciclo e outer. A normalização usa
+  o primeiro resíduo registrado, cuja iteração está no CSV. Essa série
+  descreve o resíduo disponível no log. A identificação do critério de
+  parada exige a métrica testada pela versão instalada do minimizador.

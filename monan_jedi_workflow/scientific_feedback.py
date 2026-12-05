@@ -13,7 +13,12 @@ import numpy as np
 from netCDF4 import Dataset
 
 
-def paired_feedback(path: str | Path, variable: str) -> dict:
+def finite(array):
+    values = array.filled(np.nan)
+    return np.isfinite(values) & (np.abs(values) < 1e30)
+
+
+def paired_feedback(path: str | Path, variable: str, *, monitoring: bool = False) -> dict:
     with Dataset(path) as ds:
         groups = ['ObsValue', 'hofx0', 'hofx1']
         arrays = []
@@ -43,8 +48,9 @@ def paired_feedback(path: str | Path, variable: str) -> dict:
             raise ValueError('Missing EffectiveQC groups')
         valid = np.ones(shape, dtype=bool)
         for array in arrays:
-            values = array.filled(np.nan)
-            valid &= ~np.ma.getmaskarray(array) & np.isfinite(values) & (np.abs(values) < 1e30)
+            valid &= finite(array)
+        counts = []
+        observed_valid = finite(arrays[0])
         for name in qcs:
             if variable not in ds[name].variables:
                 raise ValueError(f'Missing QC variable {name}/{variable}')
@@ -52,8 +58,32 @@ def paired_feedback(path: str | Path, variable: str) -> dict:
             qc = np.ma.asarray(var[:])
             if qc.shape != shape or var.dimensions != dimensions[0]:
                 raise ValueError(f'QC dimensions/shapes differ: {name}')
+            if monitoring:
+                known = ~np.ma.getmaskarray(qc) & np.isfinite(qc.data) & (np.abs(qc.data) < 1e9)
+                codes, sizes = np.unique(qc.data[observed_valid & known], return_counts=True)
+                counts.extend({"group": name, "code": int(code), "n": int(n),
+                               "available": int(observed_valid.sum())}
+                              for code, n in zip(codes, sizes))
+                counts.append({"group": name, "code": "missing",
+                               "n": int((observed_valid & ~known).sum()),
+                               "available": int(observed_valid.sum())})
             valid &= ~np.ma.getmaskarray(qc) & (qc.filled(1) == 0)
         n = int(valid.sum())
+        extra = {}
+        if monitoring:
+            coordinates = {}
+            metadata = ds.groups.get("MetaData")
+            if metadata is not None:
+                for name in ("latitude", "longitude", "pressure", "height", "impactHeightRO"):
+                    var = metadata.variables.get(name)
+                    if var is not None and var.dimensions == dimensions[0]:
+                        coordinates[name] = (np.ma.asarray(var[:], dtype=float).filled(np.nan)[valid],
+                                             getattr(var, "units", ""))
+            extra = {"qc_counts": counts, "coordinates": coordinates,
+                     "omb": (arrays[0].data - arrays[1].data)[valid],
+                     "oma": (arrays[0].data - arrays[2].data)[valid]}
+            if n == 0:
+                return {"n": 0, **extra}
         if n == 0:
             raise ValueError('No paired finite observations accepted by QC')
         observed, background, analysis = [a.data[valid] for a in arrays]
@@ -63,7 +93,7 @@ def paired_feedback(path: str | Path, variable: str) -> dict:
                 'units_source': 'ObsValue' if any(u is None for u in units[1:]) else 'all groups',
                 'omb_bias': float(omb.mean()), 'oma_bias': float(oma.mean()),
                 'omb_rmse': float(np.sqrt(np.mean(omb**2))),
-                'oma_rmse': float(np.sqrt(np.mean(oma**2)))}
+                'oma_rmse': float(np.sqrt(np.mean(oma**2))), **extra}
 
 
 def main() -> None:
