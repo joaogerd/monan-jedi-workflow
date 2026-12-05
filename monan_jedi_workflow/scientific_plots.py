@@ -103,7 +103,8 @@ def collect(root: Path, wanted: set[str] | None = None) -> dict:
             "interpretation": "observation fit only; not forecast skill"}
 
 
-def render(report: dict, output: Path, *, spatial: dict | None = None) -> list[str]:
+def render(report: dict, output: Path, *, spatial: dict | None = None,
+           cost_cycle: str | None = None) -> list[str]:
     """Write CSV, JSON and one PNG per observer/variable with paired samples."""
     output.mkdir(parents=True, exist_ok=True)
     with (output / "paired_feedback.csv").open("w", newline="") as stream:
@@ -199,7 +200,7 @@ def render(report: dict, output: Path, *, spatial: dict | None = None) -> list[s
                 generated.append(f"{slug}.png")
     from .campaign_evidence import collect_evidence, render_evidence
     evidence = collect_evidence(Path(report["experiment"]), report["cycles"])
-    generated.extend(render_evidence(evidence, output))
+    generated.extend(render_evidence(evidence, output, cost_cycle=cost_cycle))
     summary = {key: val for key, val in report.items() if key != "rows"}
     by_outer = {}
     for row in evidence["convergence"]:
@@ -290,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--spatial-labels", nargs=2, metavar=("REFERENCE", "EXPERIMENT"))
     reference.add_argument("--spatial-reference-240", type=Path, metavar="CASE",
                         help="Compare the current 60 km case to this 240 km case")
+    parser.add_argument("--cost-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for detailed cost figures")
     parser.add_argument("--spatial-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ; default: first analysis")
     parser.add_argument("--spatial-levels", nargs="+", type=int, metavar="HPA")
     parser.add_argument("--mesh-240", type=Path, help="Native 240 km mesh NetCDF")
@@ -309,6 +311,8 @@ def main(argv: list[str] | None = None) -> int:
               if args.variables else None)
     try:
         report = collect(root, wanted)
+        if args.cost_cycle is not None and args.cost_cycle not in report["cycles"]:
+            raise ValueError(f"Ciclo de função custo {args.cost_cycle} fora do calendário da campanha")
         spatial = None
         if args.spatial_reference is not None or args.spatial_reference_240 is not None:
             cycle = args.spatial_cycle or report["cycles"][0]
@@ -322,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
             }
             if args.spatial_reference is not None:
                 spatial.update(shared_mesh=True, labels=args.spatial_labels)
-        figures = render(report, destination, spatial=spatial)
+        figures = render(report, destination, spatial=spatial, cost_cycle=args.cost_cycle)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         print(f"[ERRO] Não foi possível gerar figuras: {error}", file=sys.stderr)
         return 2

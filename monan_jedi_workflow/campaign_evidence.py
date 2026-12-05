@@ -227,8 +227,13 @@ def _csv(path: Path, fields: list[str], rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
-def render_evidence(evidence: dict, output: Path) -> list[str]:
+def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = None) -> list[str]:
     """Write evidence tables and validated figures alongside existing plots."""
+    if cost_cycle is not None and not any(
+        row["cycle"] == cost_cycle and row["Jb"] is not None and row["JoJc"] is not None
+        for row in evidence.get("cost_components", [])
+    ):
+        raise ValueError(f"Ciclo {cost_cycle} sem componentes Jb e Jo + Jc no log JEDI")
     output.mkdir(parents=True, exist_ok=True)
     _csv(output / "campaign_completion.csv",
          ["cycle", "jedi_valid", "mpas_valid", "validated"], evidence["continuity"])
@@ -342,14 +347,14 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
             plt.close(fig)
             names.append(f"jedi_cost_convergence{suffix}.png")
 
-            # Separate detail figure, never imputing Jb/JoJc/residual. Pick
-            # first cycle with BOTH logged components, deterministic by time.
+            # Default to the first cycle with both logged components.
             rows_by_cycle: dict[str, list[dict]] = {}
             for item in cost_components:
                 rows_by_cycle.setdefault(item["cycle"], []).append(item)
             detailed = next(
                 (cycle for cycle in sorted(rows_by_cycle)
-                 if any(row["Jb"] is not None and row["JoJc"] is not None
+                 if (cost_cycle is None or cycle == cost_cycle)
+                 and any(row["Jb"] is not None and row["JoJc"] is not None
                         for row in rows_by_cycle[cycle])), None)
             if detailed is not None:
                 detail = sorted(rows_by_cycle[detailed], key=lambda row: row["iteration"])

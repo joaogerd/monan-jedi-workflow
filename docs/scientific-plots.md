@@ -162,3 +162,7 @@ experiment plots "$CASO_2_OUTER" \
   --spatial-labels "1 outer · 10 inner" "2 outer · 50/100 inner" \
   --spatial-cycle 20260206T000000Z --spatial-levels 850 500
 ```
+
+Use `--cost-cycle YYYYMMDDTHHMMSSZ` para escolher o ciclo dos gráficos
+detalhados de decomposição e resíduo. A convergência agregada continua usando
+todos os ciclos, e `--spatial-cycle` seleciona os mapas independentemente.
