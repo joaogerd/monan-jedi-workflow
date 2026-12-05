@@ -345,6 +345,20 @@ def render_evidence(evidence: dict, output: Path) -> list[str]:
                               mfc="white", mew=1.5, label=label)
                 top.set_title("Custo total J e componente Jo + Jc", loc="left", fontweight="bold")
                 bottom.set_title("Componente Jb — escala própria", loc="left", fontweight="bold")
+                from matplotlib.ticker import FuncFormatter, MaxNLocator
+
+                top.set_ylim(bottom=0)
+                bottom.set_ylim(bottom=0)
+                top.yaxis.set_major_locator(MaxNLocator(nbins=6))
+                top.yaxis.set_major_formatter(
+                    FuncFormatter(lambda value, _: f"{value / 1000:g} mil".replace(".", ","))
+                )
+                fractions = [abs(r["Jb"] / r["J"]) for r in detail
+                             if r["Jb"] is not None and r["J"] not in (None, 0)]
+                if fractions:
+                    maximum = f"{100 * max(fractions):.3f}".replace(".", ",")
+                    top.text(.02, .08, f"Jb/J chegou a {maximum}% em módulo neste ciclo",
+                             transform=top.transAxes, color=MUTED, fontsize=9)
                 top.set_ylabel("Custo JEDI")
                 bottom.set_ylabel("Custo JEDI")
                 residuals = [(r["iteration"], r["residual_norm"]) for r in detail
