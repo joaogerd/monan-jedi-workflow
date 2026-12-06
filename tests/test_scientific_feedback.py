@@ -103,3 +103,25 @@ def test_missing_observation_unit_still_fails(tmp_path):
             var[:] = [0]
     with pytest.raises(ValueError, match="ObsValue units"):
         paired_feedback(path, "airTemperature")
+
+
+def test_two_outer_loops_use_final_hofx_and_endpoint_qc(tmp_path):
+    path = tmp_path / "obsout.nc4"
+    with Dataset(path, "w") as ds:
+        ds.createDimension("Location", 2)
+        for group, values in {
+            "ObsValue": [280, 280], "hofx0": [282, 282], "hofx1": [278, 278],
+            "hofx2": [281, 280], "EffectiveQC0": [0, 0],
+            "EffectiveQC1": [1, 0], "EffectiveQC2": [0, 1],
+        }.items():
+            var = ds.createGroup(group).createVariable("airTemperature", "f8", ("Location",))
+            var[:] = values
+            if group == "ObsValue":
+                var.units = "K"
+
+    result = paired_feedback(path, "airTemperature", final_outer=2)
+    assert result["analysis_group"] == "hofx2"
+    assert result["qc_groups"] == ["EffectiveQC0", "EffectiveQC2"]
+    assert result["n"] == 1 and result["oma_rmse"] == 1
+    with pytest.raises(ValueError, match="Expected final hofx1"):
+        paired_feedback(path, "airTemperature", final_outer=1)

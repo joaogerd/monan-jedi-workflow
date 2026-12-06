@@ -47,9 +47,9 @@ Output directory (default: `diagnostics/figures/`):
 ## Scientific interpretation
 
 Observations are paired at the *same locations* for O–B and O–A. Selection is
-the intersection of available EffectiveQC groups equal to zero, finite and
+the intersection of the selected endpoint EffectiveQC groups equal to zero, finite and
 unmasked values. Observations and both HofX fields must have matching shapes. The physical
-unit is taken from `ObsValue`: `hofx0` and `hofx1` may omit their `units`
+unit is taken from `ObsValue`: the background and final HofX groups may omit their `units`
 attribute (as in operational JEDI output), but an explicitly conflicting unit
 is rejected. If `ObsValue` has no unit, the variable is skipped and explained
 in the manifest. This is a metadata convention, not a numerical unit conversion.
@@ -65,7 +65,7 @@ work/jedi/<YYYYMMDDTHHMMSSZ>/Data/os/
   obsout_3dvar_gnssroref.nc4
 ```
 
-If a file is missing or lacks `ObsValue`, `hofx0`, `hofx1` or compatible
+If a file is missing or lacks `ObsValue`, `hofx0`, the selected final HofX or compatible
 `EffectiveQC`, no values are fabricated. The manifest records the gap and
 the command exits nonzero if no figure can be generated.
 
@@ -202,3 +202,7 @@ RMSEs e o número de pares. Células sem pares ficam em branco.
 `latitude_statistics.csv` preserva contagem, somas e somas dos quadrados por
 ciclo e faixa de 10°, permitindo agregar outras janelas sem reler o IODA.
 As linhas de coluna e as linhas por camada representam agregações distintas.
+
+Use `--final-outer 2` to require `hofx2` as the final evaluation. By default
+the highest numeric HofX index is selected per file. The manifest records
+the analysis and QC groups used for each successful variable and cycle.
