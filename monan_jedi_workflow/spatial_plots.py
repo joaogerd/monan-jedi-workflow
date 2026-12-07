@@ -259,3 +259,77 @@ def render_increments(case_240, case_60, cycle, levels_hpa, output, *, coastline
         writer.writeheader()
         writer.writerows(statistics)
     return figures, csv_path.name
+
+
+def render_campaign_increments(case, cycles, selected, levels_hpa, output, mesh=None):
+    """Render A−B and population variance across cycles at each UTC hour."""
+    from .plot_style import save, style
+
+    if not levels_hpa or any(not 0 < hpa <= 1100 for hpa in levels_hpa):
+        raise ValueError("Níveis devem estar entre 1 e 1100 hPa")
+    if not cycles or (selected is not None and selected not in cycles):
+        raise ValueError("O mapa de incremento requer um ciclo validado no recorte")
+    selected = selected or cycles[-1]
+    levels = np.asarray(levels_hpa) * 100.0
+    coast = json.loads((Path(__file__).parent / "data" /
+                        "ne_110m_coastline.json").read_text(encoding="utf-8"))["lines"]
+    moments = {}
+    counts = {}
+    figures = []
+    geometry = None
+
+    def draw(field, title, stem, variance=False):
+        for index, hpa in enumerate(levels_hpa):
+            fig, axes = plt.subplots(1, len(FIELDS), figsize=(14, 4), layout="constrained")
+            for ax, values, (_, name, unit) in zip(axes, field[:, index], FIELDS):
+                mask = np.isfinite(values)
+                lon, lat = geometry
+                if mask.any():
+                    limit = float(np.max(np.abs(values[mask]))) or .01
+                    scatter = ax.scatter(lon[mask], lat[mask], c=values[mask], s=3,
+                                         cmap="viridis" if variance else INCREMENT_COLORS,
+                                         vmin=0 if variance else -limit, vmax=limit,
+                                         rasterized=True)
+                    fig.colorbar(scatter, ax=ax, orientation="horizontal",
+                                 label=f"({unit})²" if variance else unit)
+                else:
+                    ax.text(.5, .5, "Sem dados suficientes", ha="center", transform=ax.transAxes)
+                ax.add_collection(LineCollection(coast, colors=COAST, linewidths=.35))
+                ax.set(xlim=(-180, 180), ylim=(-90, 90), aspect="equal", title=name)
+            fig.suptitle(f"{title} · {hpa} hPa")
+            filename = f"{stem}_{hpa}hPa"
+            save(fig, output, filename)
+            plt.close(fig)
+            figures.append(f"{filename}.png")
+
+    with style():
+        for cycle in cycles:
+            when = datetime.strptime(cycle, "%Y%m%dT%H%M%SZ")
+            lon, lat, values = increments(case, cycle, when.strftime("%Y-%m-%d_%H.%M.%S"),
+                                           levels, mesh)
+            if geometry is None:
+                geometry = (lon, lat)
+            elif not all(np.array_equal(a, b) for a, b in zip(geometry, (lon, lat))):
+                raise ValueError(f"{cycle}: coordenadas ou ordem das células mudaram na campanha")
+            hour = when.strftime("%H")
+            if hour not in moments:
+                moments[hour] = (np.zeros_like(values, dtype=np.int32), np.zeros_like(values),
+                                 np.zeros_like(values))
+            n, mean, m2 = moments[hour]
+            valid = np.isfinite(values)
+            n[valid] += 1
+            delta = values[valid] - mean[valid]
+            mean[valid] += delta / n[valid]
+            m2[valid] += delta * (values[valid] - mean[valid])
+            counts[hour] = counts.get(hour, 0) + 1
+            if cycle == selected:
+                draw(values, f"Incremento de análise A−B · {when:%d/%m/%Y %H} UTC",
+                     f"incremento_{cycle}")
+        for hour, (n, mean, m2) in sorted(moments.items()):
+            if not (n >= 2).any():
+                continue
+            variance = np.divide(np.maximum(m2, 0), n, out=np.full_like(mean, np.nan), where=n >= 2)
+            draw(variance, f"Variância temporal de A−B · {hour} UTC · {counts[hour]} ciclos",
+                 f"variancia_incremento_{hour}UTC", variance=True)
+    return {"cycle_utc": selected, "cycles_by_hour": counts, "pressure_hpa": levels_hpa,
+            "figures": figures}

@@ -225,3 +225,11 @@ radiossondas e GNSS-RO, cada figura corresponde a uma camada da coordenada
 vertical registrada. Cada par tem o mesmo peso. A variância populacional
 é calculada dentro de cada célula e aparece apenas com pelo menos dois
 pares. As escalas de cor são comuns a O−B e O−A em cada linha da figura.
+
+Use `--analysis-increments` para gerar os mapas A−B de temperatura e vento
+na malha nativa do próprio experimento, sem rodada de referência.
+`--spatial-cycle` escolhe o mapa individual (padrão: último ciclo validado)
+e `--spatial-levels` seleciona níveis em hPa (padrão: 850 e 500).
+A variância populacional de A−B é calculada por célula e hora UTC sobre
+os ciclos validados do recorte, com pelo menos dois valores por célula.
+Os arquivos ficam em `analysis_increments/`, com cobertura no manifesto.

@@ -190,7 +190,7 @@ def _render_fit_summary(grouped, validated, output):
 
 
 def render(report: dict, output: Path, *, spatial: dict | None = None,
-           cost_cycle: str | None = None) -> list[str]:
+           cost_cycle: str | None = None, analysis_increments: dict | None = None) -> list[str]:
     """Write CSV, JSON and one PNG per observer/variable with paired samples."""
     output.mkdir(parents=True, exist_ok=True)
     with (output / "paired_feedback.csv").open("w", newline="") as stream:
@@ -327,6 +327,16 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
             "figures": [f"spatial/{name}" for name in maps],
             "statistics": f"spatial/{statistics}",
         }
+    if analysis_increments is not None:
+        from .spatial_plots import render_campaign_increments
+
+        cycles = [row["cycle"] for row in evidence["continuity"] if row["validated"]]
+        products = render_campaign_increments(Path(report["experiment"]), cycles,
+                                               output=output / "analysis_increments",
+                                               **analysis_increments)
+        products["figures"] = [f"analysis_increments/{name}" for name in products["figures"]]
+        generated.extend(products["figures"])
+        summary["analysis_increments"] = products
     summary["figures"] = generated
     summary["paired_records"] = len(report["rows"])
     (output / "manifest.json").write_text(
@@ -389,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--monitoring-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for departure maps and histograms")
     parser.add_argument("--final-outer", type=int, help="Require this final HofX index in every feedback file")
     parser.add_argument("--cost-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for detailed cost figures")
+    parser.add_argument("--analysis-increments", action="store_true",
+                        help="Map A−B and its temporal variance by UTC hour")
     parser.add_argument("--spatial-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ; default: first analysis")
     parser.add_argument("--spatial-levels", nargs="+", type=int, metavar="HPA")
     parser.add_argument("--mesh-240", type=Path, help="Native 240 km mesh NetCDF")
@@ -396,9 +408,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.spatial_reference is not None and (args.mesh_240 or args.mesh_60):
         parser.error("Use --spatial-mesh with --spatial-reference")
-    if args.spatial_reference is None and (args.spatial_mesh or args.spatial_labels):
+    if args.spatial_reference is None and (args.spatial_labels or (args.spatial_mesh and not args.analysis_increments)):
         parser.error("--spatial-mesh and --spatial-labels require --spatial-reference")
-    if args.spatial_reference is None and args.spatial_reference_240 is None and any(
+    if not args.analysis_increments and args.spatial_reference is None and args.spatial_reference_240 is None and any(
             value is not None for value in
             (args.spatial_cycle, args.spatial_levels, args.mesh_240, args.mesh_60)):
         parser.error("Spatial options require a spatial reference")
@@ -433,7 +445,14 @@ def main(argv: list[str] | None = None) -> int:
             }
             if args.spatial_reference is not None:
                 spatial.update(shared_mesh=True, labels=args.spatial_labels)
-        figures = render(report, destination, spatial=spatial, cost_cycle=args.cost_cycle)
+        options = {}
+        if args.analysis_increments:
+            options["analysis_increments"] = {
+                "selected": args.spatial_cycle,
+                "levels_hpa": args.spatial_levels or [850, 500],
+                "mesh": args.spatial_mesh or args.mesh_60,
+            }
+        figures = render(report, destination, spatial=spatial, cost_cycle=args.cost_cycle, **options)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         print(f"[ERRO] Não foi possível gerar figuras: {error}", file=sys.stderr)
         return 2
