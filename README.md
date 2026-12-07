@@ -36,23 +36,33 @@ A instalação acima é apropriada ao **desenvolvimento**. Antes de uma campanha
 
 ## Como os componentes se relacionam
 
-```text
-experiment create -> campaign.yaml + configurações científicas
-         |
-         v
-experiment check -> experiment export -> workflow.yaml
-         |
-         v
-experiment validate -> experiment plan -> experiment run
-                                             |
-                                      simpleWorkflow (login)
-                                             |
-                         +-------------------+-------------------+
-                         |                                       |
-                 WPS/MPAS inicialização                  Ciclos de 6 h
-                                                      Obs2IODA -> JEDI -> MPAS
-                         |                                       |
-                         +-------------- PBS nativo ------------+
+```mermaid
+flowchart TD
+    CREATE["experiment create"]
+    CAMPAIGN["campaign.yaml e configurações científicas"]
+    CHECK["experiment check"]
+    EXPORT["experiment export"]
+    WORKFLOW["workflow.yaml"]
+    VALIDATE["experiment validate"]
+    PLAN["experiment plan"]
+
+    CREATE --> CAMPAIGN --> CHECK --> EXPORT --> WORKFLOW
+    WORKFLOW --> VALIDATE --> PLAN --> RUN
+
+    subgraph LOGIN["Nó de login"]
+        RUN["experiment run"] --> SWF["simpleWorkflow · controlador Python"]
+    end
+
+    SWF <-->|submete e acompanha jobs| PBS["PBS nativo"]
+    PBS --> INIT
+    PBS --> CYCLES
+
+    subgraph COMPUTE["Nós de computação"]
+        INIT["Inicialização com WPS e MPAS"]
+        subgraph CYCLES["Ciclos de 6 h"]
+            OBS["Obs2IODA"] --> JEDI["JEDI"] --> MPAS["MPAS"]
+        end
+    end
 ```
 
 O controlador Python roda no nó de login, de onde os aplicativos submetem e acompanham **jobs PBS nativos** quando necessário. Os nós de computação executam programas e scripts científicos, não o controlador Python.
