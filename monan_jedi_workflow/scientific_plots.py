@@ -17,7 +17,7 @@ import sys
 
 import yaml
 
-from .scientific_feedback import paired_feedback
+from .scientific_feedback import feedback_groups, paired_feedback
 
 _CYCLE_ID = re.compile(r"^\d{8}T\d{6}Z$")
 _FIELDS = ("cycle", "observer", "variable", "units", "n",
@@ -49,26 +49,28 @@ def _expected_cycles(root: Path) -> list[str]:
             for i in range(count)]
 
 
-def _variables(path: Path) -> list[str]:
+def _variables(path: Path, final_outer=None) -> list[str]:
     from netCDF4 import Dataset
 
     with Dataset(path) as ds:
-        needed = ("ObsValue", "hofx0", "hofx1")
+        needed = feedback_groups(ds.groups, final_outer)
         if any(name not in ds.groups for name in needed):
-            raise ValueError("Feedback missing ObsValue, hofx0 or hofx1")
+            raise ValueError("Feedback missing one of the selected observation/HofX groups")
         candidates = set(ds.groups["ObsValue"].variables)
         for name in needed[1:]:
             candidates.intersection_update(ds.groups[name].variables)
         return sorted(candidates)
 
 
-def collect(root: Path, wanted: set[str] | None = None) -> dict:
+def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, monitoring_cycle=None, final_outer=None) -> dict:
     """Inspect files from known cycle directories; preserve absent/invalid evidence."""
     root = root.expanduser().resolve()
     cycles = _expected_cycles(root)
     rows = []
+    qc, profiles, cases, latitude = [], [], [], []
     missing = []
     skipped = []
+    provenance = []
     for cycle in cycles:
         folder = root / "work" / "jedi" / cycle / "Data" / "os"
         for name, observer in _OBSERVERS.items():
@@ -77,7 +79,7 @@ def collect(root: Path, wanted: set[str] | None = None) -> dict:
                 missing.append({"cycle": cycle, "observer": observer, "path": str(path)})
                 continue
             try:
-                variables = _variables(path)
+                variables = _variables(path, final_outer)
             except (OSError, RuntimeError, ValueError) as error:
                 skipped.append({"cycle": cycle, "observer": observer,
                                 "path": str(path), "error": str(error)})
@@ -86,11 +88,26 @@ def collect(root: Path, wanted: set[str] | None = None) -> dict:
                 variables = [v for v in variables if v in wanted]
             for variable in variables:
                 try:
-                    result = paired_feedback(path, variable)
+                    result = paired_feedback(path, variable, monitoring=monitoring, final_outer=final_outer)
                 except (OSError, RuntimeError, ValueError) as error:
                     skipped.append({"cycle": cycle, "observer": observer,
                                     "variable": variable, "path": str(path),
                                     "error": str(error)})
+                    continue
+                provenance.append({"cycle": cycle, "observer": observer, "variable": variable,
+                                   "analysis_group": result["analysis_group"],
+                                   "qc_groups": result["qc_groups"]})
+                if monitoring:
+                    from .scientific_monitoring import latitude_rows, profile_rows
+                    record = {"cycle": cycle, "observer": observer, "variable": variable}
+                    qc.extend(record | item for item in result["qc_counts"])
+                    if result["n"]:
+                        record["units"] = result["units"]
+                        profiles.extend(profile_rows(record, result))
+                        latitude.extend(latitude_rows(record, result))
+                        if cycle == monitoring_cycle:
+                            cases.append(record | result)
+                if not result["n"]:
                     continue
                 rows.append({field: result[field] for field in (
                     "variable", "units", "n", "omb_bias", "oma_bias",
@@ -99,8 +116,10 @@ def collect(root: Path, wanted: set[str] | None = None) -> dict:
                     })
     return {"experiment": str(root), "cycles_expected": len(cycles),
             "cycles": cycles, "rows": rows, "missing": missing, "skipped": skipped,
-            "method": "paired ObsValue-hofx0/hofx1; finite values; EffectiveQC intersection 0",
-            "interpretation": "observation fit only; not forecast skill"}
+            "method": "paired ObsValue-hofx0/final HofX; finite values; endpoint QC intersection 0",
+            "feedback_groups": provenance,
+            "interpretation": "observation fit only; not forecast skill",
+            **({"monitoring": (qc, profiles, cases, monitoring_cycle, latitude)} if monitoring else {})}
 
 
 def render(report: dict, output: Path, *, spatial: dict | None = None,
@@ -201,7 +220,15 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
     from .campaign_evidence import collect_evidence, render_evidence
     evidence = collect_evidence(Path(report["experiment"]), report["cycles"])
     generated.extend(render_evidence(evidence, output, cost_cycle=cost_cycle))
-    summary = {key: val for key, val in report.items() if key != "rows"}
+    summary = {key: val for key, val in report.items() if key not in ("rows", "monitoring")}
+    if "monitoring" in report:
+        from .scientific_monitoring import render_latitude, render_monitoring
+        qc, profiles, cases, selected, latitude = report["monitoring"]
+        outputs = render_monitoring(output / "monitoring", qc, profiles, evidence, selected, cases)
+        outputs.extend(render_latitude(output / "monitoring", latitude, report["cycles"]))
+        generated.extend(f"monitoring/{name}" for name in outputs)
+        summary["monitoring"] = {"qc_records": len(qc), "profile_records": len(profiles),
+                                 "latitude_records": len(latitude), "detail_cycle": selected, "detail_records": len(cases)}
     by_outer = {}
     for row in evidence["convergence"]:
         by_outer.setdefault(row["outer_loop"], []).append(row)
@@ -291,6 +318,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--spatial-labels", nargs=2, metavar=("REFERENCE", "EXPERIMENT"))
     reference.add_argument("--spatial-reference-240", type=Path, metavar="CASE",
                         help="Compare the current 60 km case to this 240 km case")
+    parser.add_argument("--monitoring", action="store_true", help="Generate QC, vertical profiles and residual monitoring")
+    parser.add_argument("--monitoring-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for departure maps and histograms")
+    parser.add_argument("--final-outer", type=int, help="Require this final HofX index in every feedback file")
     parser.add_argument("--cost-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for detailed cost figures")
     parser.add_argument("--spatial-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ; default: first analysis")
     parser.add_argument("--spatial-levels", nargs="+", type=int, metavar="HPA")
@@ -310,7 +340,16 @@ def main(argv: list[str] | None = None) -> int:
     wanted = ({s.strip() for s in args.variables.split(",") if s.strip()}
               if args.variables else None)
     try:
-        report = collect(root, wanted)
+        report = collect(root, wanted, monitoring=bool(args.monitoring or args.monitoring_cycle),
+                         monitoring_cycle=args.monitoring_cycle, final_outer=args.final_outer)
+        if args.final_outer is not None and any(
+            "Expected final hofx" in row["error"] for row in report["skipped"]
+        ):
+            raise ValueError("Feedback with unexpected final HofX: " + "; ".join(
+                f'{row["path"]}: {row["error"]}' for row in report["skipped"]
+                if "Expected final hofx" in row["error"]))
+        if args.monitoring_cycle and args.monitoring_cycle not in report["cycles"]:
+            raise ValueError(f"Ciclo de monitoramento {args.monitoring_cycle} fora da campanha")
         if args.cost_cycle is not None and args.cost_cycle not in report["cycles"]:
             raise ValueError(f"Ciclo de função custo {args.cost_cycle} fora do calendário da campanha")
         spatial = None

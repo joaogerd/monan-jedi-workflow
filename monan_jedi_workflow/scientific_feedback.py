@@ -7,15 +7,32 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
 from netCDF4 import Dataset
 
 
-def paired_feedback(path: str | Path, variable: str) -> dict:
+def finite(array):
+    values = array.filled(np.nan)
+    return np.isfinite(values) & (np.abs(values) < 1e30)
+
+
+def feedback_groups(groups, final_outer=None):
+    indices = sorted(int(match[1]) for name in groups
+                     if (match := re.fullmatch(r"hofx(0|[1-9]\d*)", name)))
+    if "hofx0" not in groups or not indices or indices[-1] == 0:
+        raise ValueError(f"Missing background or analysis HofX: {indices}")
+    if final_outer is not None and indices[-1] != final_outer:
+        raise ValueError(f"Expected final hofx{final_outer}; found indices {indices}")
+    return "ObsValue", "hofx0", f"hofx{indices[-1]}"
+
+
+def paired_feedback(path: str | Path, variable: str, *, monitoring: bool = False,
+                    final_outer: int | None = None) -> dict:
     with Dataset(path) as ds:
-        groups = ['ObsValue', 'hofx0', 'hofx1']
+        groups = feedback_groups(ds.groups, final_outer)
         arrays = []
         units = []
         dimensions = []
@@ -36,15 +53,18 @@ def paired_feedback(path: str | Path, variable: str) -> dict:
         shape = arrays[0].shape
         if any(a.shape != shape for a in arrays) or any(d != dimensions[0] for d in dimensions):
             raise ValueError('Feedback dimensions/shapes differ')
-        qcs = [name for name in ['EffectiveQC0', 'EffectiveQC1'] if name in ds.groups]
-        if not qcs and 'EffectiveQC' in ds.groups:
-            qcs = ['EffectiveQC']
-        if not qcs:
-            raise ValueError('Missing EffectiveQC groups')
+        qcs = ["EffectiveQC0", f"EffectiveQC{groups[-1][4:]}"]
+        if not any(re.fullmatch(r"EffectiveQC\d+", name) for name in ds.groups):
+            qcs = ["EffectiveQC"]
+        if groups[-1] == "hofx1" and final_outer is None:
+            qcs = [name for name in qcs if name in ds.groups] or ["EffectiveQC"]
+        if missing := [name for name in qcs if name not in ds.groups]:
+            raise ValueError(f"Missing QC endpoint groups: {missing}")
         valid = np.ones(shape, dtype=bool)
         for array in arrays:
-            values = array.filled(np.nan)
-            valid &= ~np.ma.getmaskarray(array) & np.isfinite(values) & (np.abs(values) < 1e30)
+            valid &= finite(array)
+        counts = []
+        observed_valid = finite(arrays[0])
         for name in qcs:
             if variable not in ds[name].variables:
                 raise ValueError(f'Missing QC variable {name}/{variable}')
@@ -52,18 +72,42 @@ def paired_feedback(path: str | Path, variable: str) -> dict:
             qc = np.ma.asarray(var[:])
             if qc.shape != shape or var.dimensions != dimensions[0]:
                 raise ValueError(f'QC dimensions/shapes differ: {name}')
+            if monitoring:
+                known = ~np.ma.getmaskarray(qc) & np.isfinite(qc.data) & (np.abs(qc.data) < 1e9)
+                codes, sizes = np.unique(qc.data[observed_valid & known], return_counts=True)
+                counts.extend({"group": name, "code": int(code), "n": int(n),
+                               "available": int(observed_valid.sum())}
+                              for code, n in zip(codes, sizes))
+                counts.append({"group": name, "code": "missing",
+                               "n": int((observed_valid & ~known).sum()),
+                               "available": int(observed_valid.sum())})
             valid &= ~np.ma.getmaskarray(qc) & (qc.filled(1) == 0)
         n = int(valid.sum())
+        extra = {"analysis_group": groups[-1], "qc_groups": qcs}
+        if monitoring:
+            coordinates = {}
+            metadata = ds.groups.get("MetaData")
+            if metadata is not None:
+                for name in ("latitude", "longitude", "pressure", "height", "impactHeightRO"):
+                    var = metadata.variables.get(name)
+                    if var is not None and var.dimensions == dimensions[0]:
+                        coordinates[name] = (np.ma.asarray(var[:], dtype=float).filled(np.nan)[valid],
+                                             getattr(var, "units", ""))
+            extra.update({"qc_counts": counts, "coordinates": coordinates,
+                     "omb": (arrays[0].data - arrays[1].data)[valid],
+                     "oma": (arrays[0].data - arrays[2].data)[valid]})
+            if n == 0:
+                return {"n": 0, **extra}
         if n == 0:
             raise ValueError('No paired finite observations accepted by QC')
         observed, background, analysis = [a.data[valid] for a in arrays]
         omb, oma = observed - background, observed - analysis
-        return {'variable': variable, 'units': units[0], 'n': n, 'qc_groups': qcs,
+        return {'variable': variable, 'units': units[0], 'n': n,
                 'selection': 'paired finite unmasked values; intersection of available QC=0',
                 'units_source': 'ObsValue' if any(u is None for u in units[1:]) else 'all groups',
                 'omb_bias': float(omb.mean()), 'oma_bias': float(oma.mean()),
                 'omb_rmse': float(np.sqrt(np.mean(omb**2))),
-                'oma_rmse': float(np.sqrt(np.mean(oma**2)))}
+                'oma_rmse': float(np.sqrt(np.mean(oma**2))), **extra}
 
 
 def main() -> None:

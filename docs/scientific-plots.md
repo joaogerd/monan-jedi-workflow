@@ -47,9 +47,9 @@ Output directory (default: `diagnostics/figures/`):
 ## Scientific interpretation
 
 Observations are paired at the *same locations* for O–B and O–A. Selection is
-the intersection of available EffectiveQC groups equal to zero, finite and
+the intersection of the selected endpoint EffectiveQC groups equal to zero, finite and
 unmasked values. Observations and both HofX fields must have matching shapes. The physical
-unit is taken from `ObsValue`: `hofx0` and `hofx1` may omit their `units`
+unit is taken from `ObsValue`: the background and final HofX groups may omit their `units`
 attribute (as in operational JEDI output), but an explicitly conflicting unit
 is rejected. If `ObsValue` has no unit, the variable is skipped and explained
 in the manifest. This is a metadata convention, not a numerical unit conversion.
@@ -65,7 +65,7 @@ work/jedi/<YYYYMMDDTHHMMSSZ>/Data/os/
   obsout_3dvar_gnssroref.nc4
 ```
 
-If a file is missing or lacks `ObsValue`, `hofx0`, `hofx1` or compatible
+If a file is missing or lacks `ObsValue`, `hofx0`, the selected final HofX or compatible
 `EffectiveQC`, no values are fabricated. The manifest records the gap and
 the command exits nonzero if no figure can be generated.
 
@@ -166,3 +166,43 @@ experiment plots "$CASO_2_OUTER" \
 Use `--cost-cycle YYYYMMDDTHHMMSSZ` para escolher o ciclo dos gráficos
 detalhados de decomposição e resíduo. A convergência agregada continua usando
 todos os ciclos, e `--spatial-cycle` seleciona os mapas independentemente.
+
+### Monitoramento da assimilação
+
+```bash
+experiment plots . --monitoring --monitoring-cycle 20260206T000000Z
+```
+
+A opção `--monitoring` analisa o feedback IODA e os logs existentes. Os
+produtos ficam em `diagnostics/figures/monitoring/` ou no subdiretório
+`monitoring/` de `--output`. Com `--monitoring-cycle`, o diagnóstico também
+gera histogramas e mapas dos desvios disponíveis para o ciclo selecionado.
+
+- `qc_counts.csv` conta valores observados válidos no feedback por grupo
+  EffectiveQC e código, incluindo flags ausentes. As figuras mostram o
+  denominador, QC = 0 e a fração aceita por grupo. Os códigos são preservados
+  como gravados no IODA.
+- `vertical_profiles.csv` registra contagens, somas e somas de quadrados dos
+  pares válidos por camada. Os perfis agregam viés e RMSE por observação.
+  Para radiossondas, usa pressão com unidade explícita. Para GNSS-RO, usa a
+  altura de impacto, ou altura quando esta é a coordenada disponível, com
+  a coordenada identificada no produto. Recortes global e América do Sul
+  (90°W–30°W, 60°S–15°N).
+- `minimizer_summary.csv` registra as iterações e o primeiro e último
+  resíduo efetivamente disponíveis por ciclo e outer. A normalização usa
+  o primeiro resíduo registrado, cuja iteração está no CSV. Essa série
+  descreve o resíduo disponível no log. A identificação do critério de
+  parada exige a métrica testada pela versão instalada do minimizador.
+
+As figuras `latitude_column_*.png` mostram latitude × tempo, incluindo ciclos
+sem dados. As figuras `latitude_pressure_*.png`, `latitude_impactHeightRO_*.png`
+ou `latitude_height_*.png` agregam os pares no período por camada e latitude.
+Cada figura contém RMSE O−B, RMSE O−A, a diferença O−A menos O−B entre os
+RMSEs e o número de pares. Células sem pares ficam em branco.
+`latitude_statistics.csv` preserva contagem, somas e somas dos quadrados por
+ciclo e faixa de 10°, permitindo agregar outras janelas sem reler o IODA.
+As linhas de coluna e as linhas por camada representam agregações distintas.
+
+Use `--final-outer 2` to require `hofx2` as the final evaluation. By default
+the highest numeric HofX index is selected per file. The manifest records
+the analysis and QC groups used for each successful variable and cycle.
