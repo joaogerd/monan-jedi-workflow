@@ -290,6 +290,8 @@ def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = No
             plt.close(fig)
             names.append("campaign_completion.png")
         outer_loops = sorted({row["outer_loop"] for row in evidence["convergence"]})
+        validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
+        comparison = []
         for outer in outer_loops:
             suffix = f"_outer{outer:02d}" if outer_loops != [1] else ""
             convergence = [row for row in evidence["convergence"] if row["outer_loop"] == outer]
@@ -326,6 +328,11 @@ def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = No
             median = np.nanmedian(curves, axis=0)
             q25 = np.nanpercentile(curves, 25, axis=0)
             q75 = np.nanpercentile(curves, 75, axis=0)
+            selected = curves[[cycle in validated for cycle in ordered_cycles]]
+            if selected.size:
+                available = np.isfinite(selected).any(axis=0)
+                comparison.append((outer, np.asarray(steps)[available], len(selected),
+                                   np.nanpercentile(selected[:, available], [25, 50, 75], axis=0)))
             ax.fill_between(steps, q25, q75, color=TEAL, alpha=.13,
                             label="Intervalo interquartil (ciclos)", zorder=2)
             ax.plot(steps, median, color=TEAL, lw=2.7, marker="o",
@@ -469,4 +476,17 @@ def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = No
                 save(fig, output, stem)
                 plt.close(fig)
                 names.append(f"{stem}.png")
+        if len(comparison) > 1:
+            fig, ax = plt.subplots(figsize=(11, 5.8), layout="constrained")
+            for outer, steps, count, (q25, median, q75) in comparison:
+                line, = ax.plot(steps, median, lw=2.7,
+                                label=f"Iteração externa {outer} ({count} ciclos)")
+                ax.fill_between(steps, q25, q75, color=line.get_color(), alpha=.15)
+            ax.set(title="Convergência da função de custo em ciclos validados",
+                   xlabel="Iteração interna", ylabel="Custo relativo ao início de cada iteração externa")
+            ax.grid(axis="y", color=GRID, alpha=.65)
+            ax.legend(frameon=False, title="Mediana e intervalo interquartil")
+            save(fig, output, "jedi_cost_convergence_comparison")
+            plt.close(fig)
+            names.append("jedi_cost_convergence_comparison.png")
     return names

@@ -35,6 +35,13 @@ Output directory (default: `diagnostics/figures/`):
 - `jedi_cost_convergence.png`: normalized quadratic cost J/J₀ from JEDI logs,
   blue individual trajectories, teal median and cross-cycle interquartile band;
   incomplete coverage is explicitly reported
+- `jedi_cost_convergence_comparison.png`: median and interquartile range of
+  normalized cost over validated cycles, on one plot when at least two outer
+  loops have data. Each loop uses its own initial cost.
+- `observation_fit_summary.png`: percent reduction from mean per-cycle O−B RMSE
+  to mean per-cycle O−A RMSE, grouped by observer, variable and unit. Each bar
+  reports the number of validated cycles with paired values. Groups with
+  zero background RMSE are omitted because the percentage is undefined.
 - `jedi_cost_components_<cycle>.png`: optional detailed plot of J, Jb and JoJc
   for the first cycle with both logged components; residual norm is shown
   only if uniquely identified by iteration in the log

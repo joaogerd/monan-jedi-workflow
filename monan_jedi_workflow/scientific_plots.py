@@ -122,6 +122,54 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
             **({"monitoring": (qc, profiles, cases, monitoring_cycle, latitude)} if monitoring else {})}
 
 
+_OBS_LABELS = {
+    "sondes": "Radiossondas", "superficie": "Superfície",
+    "gnssro": "GNSS-RO",
+}
+_VAR_LABELS = {
+    "airTemperature": "Temperatura do ar",
+    "specificHumidity": "Umidade específica",
+    "windEastward": "Vento zonal",
+    "windNorthward": "Vento meridional",
+    "stationPressure": "Pressão à superfície",
+    "atmosphericRefractivity": "Refratividade atmosférica",
+}
+
+
+def _render_fit_summary(grouped, validated, output):
+    from math import isfinite
+    from statistics import mean
+    from .plot_style import GRID, TEAL, style, save
+
+    metrics = []
+    for (observer, variable, units), rows in grouped.items():
+        pairs = [(r["omb_rmse"], r["oma_rmse"]) for r in rows
+                 if r["cycle"] in validated and isfinite(r["omb_rmse"]) and isfinite(r["oma_rmse"])]
+        if not pairs:
+            continue
+        background, analysis = map(mean, zip(*pairs))
+        if background > 0:
+            name = _VAR_LABELS.get(variable, variable)
+            label = _OBS_LABELS.get(observer, observer)
+            metrics.append((100 * (1 - analysis / background), f"{name} ({label}, {units})", len(pairs)))
+    if not metrics:
+        return []
+    values, labels, counts = zip(*sorted(metrics, reverse=True))
+    with style() as plt:
+        fig, ax = plt.subplots(figsize=(11, max(4, 1.8 + .5 * len(values))), layout="constrained")
+        bars = ax.barh(labels, values, color=TEAL, height=.55)
+        ax.bar_label(bars, labels=[f"{v:.1f}%".replace(".", ",") + f" · {n} ciclos"
+                                   for v, n in zip(values, counts)], padding=5)
+        ax.margins(x=.24)
+        ax.invert_yaxis()
+        ax.axvline(0, color=GRID)
+        ax.set(title="Ajuste da análise final às observações em ciclos validados",
+               xlabel="Redução da média dos RMSEs por ciclo de O−B para O−A (%)")
+        save(fig, output, "observation_fit_summary")
+        plt.close(fig)
+    return ["observation_fit_summary.png"]
+
+
 def render(report: dict, output: Path, *, spatial: dict | None = None,
            cost_cycle: str | None = None) -> list[str]:
     """Write CSV, JSON and one PNG per observer/variable with paired samples."""
@@ -158,18 +206,8 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
                 improved = int(np.count_nonzero(a <= b))
                 mean_b, mean_a = float(b.mean()), float(a.mean())
                 relative = 100 * (1 - mean_a / mean_b) if mean_b > 0 else float("nan")
-                label = {
-                    "sondes": "Radiossondas", "superficie": "Superfície",
-                    "gnssro": "GNSS-RO",
-                }.get(observer, observer)
-                name = {
-                    "airTemperature": "Temperatura do ar",
-                    "specificHumidity": "Umidade específica",
-                    "windEastward": "Vento zonal",
-                    "windNorthward": "Vento meridional",
-                    "stationPressure": "Pressão à superfície",
-                    "atmosphericRefractivity": "Refratividade atmosférica",
-                }.get(variable, variable)
+                label = _OBS_LABELS.get(observer, observer)
+                name = _VAR_LABELS.get(variable, variable)
 
                 fig, axes = plt.subplots(3, 1, figsize=(12.2, 10.0), sharex=True,
                                          gridspec_kw={"height_ratios": [1.4, 1, .8]})
@@ -220,6 +258,9 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
     from .campaign_evidence import collect_evidence, render_evidence
     evidence = collect_evidence(Path(report["experiment"]), report["cycles"])
     generated.extend(render_evidence(evidence, output, cost_cycle=cost_cycle))
+    if grouped:
+        validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
+        generated.extend(_render_fit_summary(grouped, validated, output))
     summary = {key: val for key, val in report.items() if key not in ("rows", "monitoring")}
     if "monitoring" in report:
         from .scientific_monitoring import render_latitude, render_monitoring
