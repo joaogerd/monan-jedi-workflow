@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from monan_jedi_workflow.fragments import resolve_observation_config
+from monan_jedi_workflow.configuration.fragments import resolve_observation_config
 
 
 EXPERIMENT_DIR = Path("configs/experiments/template")

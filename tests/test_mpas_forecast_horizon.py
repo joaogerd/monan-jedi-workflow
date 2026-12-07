@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from monan_jedi_workflow.mpas_stage import load_mpas_run
-from monan_jedi_workflow.stage_config import StageConfigurationError
+from monan_jedi_workflow.stages.mpas_stage import load_mpas_run
+from monan_jedi_workflow.configuration.stage_config import StageConfigurationError
 
 
 def _write_case(path: Path, *, lead_hours: int, run_hours: int) -> None:

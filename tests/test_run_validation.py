@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from monan_jedi_workflow.config import ExperimentConfig
-from monan_jedi_workflow.run_validation import validate_run
-from monan_jedi_workflow.scheduler import manifest_path
+from monan_jedi_workflow.configuration.config import ExperimentConfig
+from monan_jedi_workflow.validation.run_validation import validate_run
+from monan_jedi_workflow.execution.scheduler import manifest_path
 
 
 def make_config(tmp_path: Path) -> ExperimentConfig:

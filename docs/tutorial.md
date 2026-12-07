@@ -254,7 +254,7 @@ trajetória MPAS/JEDI. Este caso exige validação científica no JACI.
 
 Para adicionar outras malhas, declare os recursos e parâmetros no perfil.
 Uma configuração que mude o contrato científico pode fornecer sua própria
-árvore `science_source`. Consulte [o README da receita](../monan_jedi_workflow/recipes/mpas-jedi-3dvar/README.md).
+árvore `science_source`. Consulte [o README da receita](../recipes/mpas-jedi-3dvar/README.md).
 
 ## 5. Verificar os dados antes de gastar horas de JACI
 

@@ -9,13 +9,13 @@ import subprocess
 import pytest
 import yaml
 
-from monan_jedi_workflow.experiment_environment import (
+from monan_jedi_workflow.environment.experiment_environment import (
     REQUIRED,
     load_project_site,
     render_environment,
     save_project_site,
 )
-from monan_jedi_workflow.experiment_start import create_experiment
+from monan_jedi_workflow.experiments.experiment_start import create_experiment
 
 
 def _fixture(tmp_path):
@@ -49,7 +49,7 @@ def _fixture(tmp_path):
 
 
 def test_save_site_and_create_new_experiment_without_inherited_stack(tmp_path, monkeypatch):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     workspace, paths = _fixture(tmp_path)
     monkeypatch.setattr(environment, "_workspace", lambda root: workspace)
     saved = save_project_site(workspace / "work", environ=paths)
@@ -113,7 +113,7 @@ def test_unresolved_shared_site_anchor_fails_before_creating_case(tmp_path, monk
 
 
 def test_missing_workspace_profile_and_ambiguous_stack_fails_early(tmp_path, monkeypatch):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     monkeypatch.setattr(environment, "_workspace", lambda root: workspace)
@@ -129,7 +129,7 @@ def test_missing_workspace_profile_and_ambiguous_stack_fails_early(tmp_path, mon
 def test_first_use_discovers_unique_stack_and_creates_site_automatically(
     tmp_path, monkeypatch
 ):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     workspace, paths = _fixture(tmp_path)
     # Arrange the one actual stack installation in the documented scan path.
     original = Path(paths["STACK_ROOT"])
@@ -161,7 +161,7 @@ def test_first_use_discovers_unique_stack_and_creates_site_automatically(
 def test_ambiguous_stacks_print_choices_and_explicit_select_works(
     tmp_path, monkeypatch
 ):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     workspace, paths = _fixture(tmp_path)
     monkeypatch.setattr(environment, "_workspace", lambda root: workspace)
     monkeypatch.setattr(
@@ -195,7 +195,7 @@ def test_ambiguous_stacks_print_choices_and_explicit_select_works(
 def test_first_time_interactive_setup_asks_stack_and_creates_profile(
     tmp_path, monkeypatch
 ):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     workspace, paths = _fixture(tmp_path)
     monkeypatch.setattr(environment, "_workspace", lambda root: workspace)
     monkeypatch.setattr(
@@ -224,7 +224,7 @@ def test_first_time_interactive_setup_asks_stack_and_creates_profile(
 def test_first_time_interactive_setup_requests_missing_scientific_root(
     tmp_path, monkeypatch
 ):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     workspace, paths = _fixture(tmp_path)
     monkeypatch.setattr(environment, "_workspace", lambda root: workspace)
     monkeypatch.setattr(
@@ -250,7 +250,7 @@ def test_first_time_interactive_setup_requests_missing_scientific_root(
 def test_isolated_workspace_bootstrap_does_not_consume_or_modify_primary_site(
     tmp_path, monkeypatch
 ):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     real_workspace, paths = _fixture(tmp_path)
     isolated = real_workspace / "onboarding-test"
     isolated.mkdir()
@@ -282,7 +282,7 @@ def test_isolated_workspace_bootstrap_does_not_consume_or_modify_primary_site(
 def test_isolated_workspace_rejects_nonexistent_and_outside_project(
     tmp_path, monkeypatch
 ):
-    import monan_jedi_workflow.experiment_environment as environment
+    import monan_jedi_workflow.environment.experiment_environment as environment
     real_workspace, paths = _fixture(tmp_path)
     monkeypatch.setattr(environment, "_workspace", lambda root: real_workspace)
     case = real_workspace / "case"
@@ -299,7 +299,7 @@ def test_isolated_workspace_rejects_nonexistent_and_outside_project(
 
 def test_portable_non_jaci_case_without_site_profile(tmp_path, monkeypatch):
     """A missing JACI workspace must not block ordinary case generation."""
-    from monan_jedi_workflow import experiment_environment as environment
+    from monan_jedi_workflow.environment import experiment_environment as environment
     monkeypatch.setattr(environment, "_workspace", lambda root: None)
     root = tmp_path / "portable-case"
     create_experiment(root, start="2024-02-29T00:00:00Z")
@@ -311,7 +311,7 @@ def test_portable_non_jaci_case_without_site_profile(tmp_path, monkeypatch):
 
 def test_explicit_site_bypasses_implicit_workspace_resolution(tmp_path, monkeypatch):
     """--site must not depend on /p/projetos or create a shared profile."""
-    from monan_jedi_workflow import experiment_environment as environment
+    from monan_jedi_workflow.environment import experiment_environment as environment
     workspace, paths = _fixture(tmp_path)
     site = workspace / "explicit.yaml"
     site.write_text(yaml.safe_dump({
@@ -332,7 +332,7 @@ def test_explicit_site_bypasses_implicit_workspace_resolution(tmp_path, monkeypa
 
 def test_explicit_machine_environment_does_not_probe_jaci_defaults(tmp_path, monkeypatch):
     """A declared machine runtime must not depend on JACI autodiscovery."""
-    from monan_jedi_workflow import experiment_environment as environment
+    from monan_jedi_workflow.environment import experiment_environment as environment
 
     def unexpected_discovery(*args, **kwargs):
         raise AssertionError("JACI-specific discovery must be disabled for machine.yaml")
@@ -366,7 +366,7 @@ def test_explicit_machine_environment_does_not_probe_jaci_defaults(tmp_path, mon
 
 def test_explicit_machine_environment_rejects_missing_roots_even_if_inherited(tmp_path):
     """Missing machine roots may not be silently borrowed from login exports."""
-    from monan_jedi_workflow.experiment_environment import render_environment
+    from monan_jedi_workflow.environment.experiment_environment import render_environment
 
     profile = {
         "stack": {"root": "/declared/stack"},
@@ -385,7 +385,7 @@ def test_explicit_machine_environment_rejects_missing_roots_even_if_inherited(tm
 
 def test_legacy_environment_still_honors_declared_loader(tmp_path):
     """Do not change the contract of existing site.yaml users."""
-    from monan_jedi_workflow.experiment_environment import render_environment
+    from monan_jedi_workflow.environment.experiment_environment import render_environment
 
     output = render_environment(
         tmp_path / "legacy-case",

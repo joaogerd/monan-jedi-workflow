@@ -2,7 +2,7 @@
 
 ## Responsabilidade
 
-`monan_jedi_workflow.jedi_stage` transforma uma configuração `jedi.yaml` e um horário de análise em um runtime executável e validável.
+`monan_jedi_workflow.stages.jedi_stage` transforma uma configuração `jedi.yaml` e um horário de análise em um runtime executável e validável.
 
 Ele implementa quatro operações públicas:
 

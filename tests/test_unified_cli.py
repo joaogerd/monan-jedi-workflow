@@ -4,8 +4,8 @@ from pathlib import Path
 import yaml
 import pytest
 
-from monan_jedi_workflow import command_entrypoints as entry
-from monan_jedi_workflow import unified_cli as experiment_impl
+from monan_jedi_workflow.cli import command_entrypoints as entry
+from monan_jedi_workflow.cli import unified_cli as experiment_impl
 
 
 def test_public_package_entrypoints():
@@ -48,7 +48,7 @@ def test_experiment_plan_proxies_simpleworkflow(monkeypatch):
 
 
 def test_wps_direct_entrypoint(monkeypatch):
-    from monan_jedi_workflow import cli_frontend
+    from monan_jedi_workflow.cli import cli_frontend
     seen = []
     monkeypatch.setattr(cli_frontend, "main", lambda argv: seen.append(argv) or 0)
     monkeypatch.setattr(sys, "argv", ["wps", "prepare", "science/initialization",
@@ -59,7 +59,7 @@ def test_wps_direct_entrypoint(monkeypatch):
 
 
 def test_diagnostic_direct_entrypoint(monkeypatch):
-    from monan_jedi_workflow import platform_cli
+    from monan_jedi_workflow.cli import platform_cli
     calls = []
     monkeypatch.setattr(platform_cli, "main", lambda app, argv: calls.append((app, argv)) or 0)
     monkeypatch.setattr(sys, "argv", ["diagnostic", "status", "experiment.yaml",
@@ -70,7 +70,7 @@ def test_diagnostic_direct_entrypoint(monkeypatch):
 
 
 def test_diagnose_direct_entrypoint(monkeypatch):
-    from monan_jedi_workflow import diagnostics
+    from monan_jedi_workflow.diagnostics import diagnostics
     calls = []
     monkeypatch.setattr(diagnostics, "main", lambda argv: calls.append(argv) or 0)
     monkeypatch.setattr(sys, "argv", ["diagnose", ".", "--no-pbs"])
@@ -79,9 +79,9 @@ def test_diagnose_direct_entrypoint(monkeypatch):
 
 
 def test_all_exported_tasks_use_direct_domain_commands(tmp_path, monkeypatch):
-    from monan_jedi_workflow.experiment_start import create_experiment
-    from monan_jedi_workflow.platform_campaign import campaign_action
-    from monan_jedi_workflow.domain_cli import parse_request
+    from monan_jedi_workflow.experiments.experiment_start import create_experiment
+    from monan_jedi_workflow.experiments.platform_campaign import campaign_action
+    from monan_jedi_workflow.cli.domain_cli import parse_request
     for name in ("MONAN_JEDI_INSTALL_ROOT", "STACK_ROOT", "MONAN_INPUT_ROOT",
                  "MONAN_MESH_ROOT", "MONAN_PHYSICS_ROOT", "MONAN_BMATRIX_ROOT",
                  "MONAN_LIBFABRIC_ROOT", "MONAN_GFS_ROOT"):
@@ -100,7 +100,7 @@ def test_all_exported_tasks_use_direct_domain_commands(tmp_path, monkeypatch):
 
 
 def test_experiment_site_save_dispatches_to_workspace_profile(monkeypatch, tmp_path):
-    from monan_jedi_workflow import experiment_environment
+    from monan_jedi_workflow.environment import experiment_environment
     called = []
     monkeypatch.setattr(experiment_environment, "save_project_site",
                         lambda path: called.append(path) or tmp_path / "site.yaml")
@@ -116,7 +116,7 @@ def test_experiment_site_save_rejects_invalid_action(monkeypatch):
 
 
 def test_experiment_site_init_disambiguates_stack_without_old_case(monkeypatch, tmp_path):
-    from monan_jedi_workflow import experiment_environment
+    from monan_jedi_workflow.environment import experiment_environment
     calls = []
     stack = tmp_path / "stack"
     install = tmp_path / "install"

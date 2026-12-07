@@ -6,12 +6,12 @@ from pathlib import Path
 import pytest
 import yaml
 
-from monan_jedi_workflow.corrected_campaign import (
+from monan_jedi_workflow.experiments.corrected_campaign import (
     _cycles,
     build_corrected_campaign_workflow,
     materialize_corrected_campaign,
 )
-from monan_jedi_workflow.stage_config import StageConfigurationError
+from monan_jedi_workflow.configuration.stage_config import StageConfigurationError
 
 
 def _task_map(document: dict) -> dict[str, dict]:

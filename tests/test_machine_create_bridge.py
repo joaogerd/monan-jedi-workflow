@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from monan_jedi_workflow.experiment_start import create_experiment
-from monan_jedi_workflow.machine_profile import (
+from monan_jedi_workflow.experiments.experiment_start import create_experiment
+from monan_jedi_workflow.environment.machine_profile import (
     MachineProfileError, load_machine_profile, machine_to_legacy_site,
 )
-from monan_jedi_workflow.unified_cli import _experiment
+from monan_jedi_workflow.cli.unified_cli import _experiment
 
 
 def fake_runtime(tmp_path):

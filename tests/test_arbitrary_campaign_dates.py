@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from monan_jedi_workflow.corrected_campaign import (
+from monan_jedi_workflow.experiments.corrected_campaign import (
     _cycles,
     _initialization_tasks,
     _parse_cycle,

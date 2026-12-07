@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from monan_jedi_workflow.machine_profile import (
+from monan_jedi_workflow.environment.machine_profile import (
     MachineProfileError,
     load_machine_profile,
 )
@@ -104,7 +104,7 @@ def test_existing_v0_jaci_site_profile_not_misrepresented_as_v1(tmp_path):
 
 
 def test_cli_machine_validate_and_show_without_scheduler(tmp_path, capsys):
-    from monan_jedi_workflow.unified_cli import _experiment
+    from monan_jedi_workflow.cli.unified_cli import _experiment
     (tmp_path / "workspace").mkdir()
     filename = write_profile(tmp_path)
     assert _experiment(["machine", "validate", str(filename), "--check-paths"]) == 0
@@ -116,7 +116,7 @@ def test_cli_machine_validate_and_show_without_scheduler(tmp_path, capsys):
 
 
 def test_cli_machine_rejects_bad_profile(tmp_path, capsys):
-    from monan_jedi_workflow.unified_cli import _experiment
+    from monan_jedi_workflow.cli.unified_cli import _experiment
     filename = write_profile(tmp_path, execution={"backend": "invalid"})
     assert _experiment(["machine", "validate", str(filename)]) == 2
     assert "execution.backend" in capsys.readouterr().err

@@ -2,7 +2,7 @@ import csv
 import json
 import sqlite3
 
-from monan_jedi_workflow.unified_cli import _experiment
+from monan_jedi_workflow.cli.unified_cli import _experiment
 
 
 def test_timing_keeps_retries_and_gaps_separate(tmp_path):

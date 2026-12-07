@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from monan_jedi_workflow import obs_acquisition
+from monan_jedi_workflow.observations import obs_acquisition
 
 
 def test_download_falls_back_to_curl_without_disabling_tls(

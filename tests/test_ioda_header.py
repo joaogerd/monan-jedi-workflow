@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from monan_jedi_workflow.ioda_header import inspect_header, main
-from monan_jedi_workflow.obs2ioda_stage import _render_inspection
+from monan_jedi_workflow.observations.ioda_header import inspect_header, main
+from monan_jedi_workflow.stages.obs2ioda_stage import _render_inspection
 
 
 def test_netcdf_header_inspects_actual_ioda_groups(tmp_path):
@@ -22,7 +22,7 @@ def test_netcdf_header_inspects_actual_ioda_groups(tmp_path):
     assert all(f"group: /{name}" in rendered for name in
                ("MetaData", "ObsValue", "ObsError", "PreQC"))
     completed = subprocess.run(
-        [sys.executable, "-m", "monan_jedi_workflow.ioda_header", str(output)],
+        [sys.executable, "-m", "monan_jedi_workflow.observations.ioda_header", str(output)],
         capture_output=True, text=True, check=False,
     )
     assert completed.returncode == 0, completed.stderr
@@ -37,7 +37,7 @@ def test_netcdf_header_rejects_invalid_file(tmp_path, capsys):
 
 
 def test_configured_default_ncdump_falls_back_only_when_missing(monkeypatch):
-    import monan_jedi_workflow.obs2ioda_stage as stage
+    import monan_jedi_workflow.stages.obs2ioda_stage as stage
     run = SimpleNamespace(
         config={"inspection": {
             "argv": ["ncdump", "-h", "{output}"],
@@ -50,7 +50,7 @@ def test_configured_default_ncdump_falls_back_only_when_missing(monkeypatch):
     monkeypatch.setattr(stage.shutil, "which", lambda name: None)
     result = _render_inspection(run, converter, output)
     assert result["argv"] == [
-        sys.executable, "-m", "monan_jedi_workflow.ioda_header", str(output)
+        sys.executable, "-m", "monan_jedi_workflow.observations.ioda_header", str(output)
     ]
     assert result["required_header_markers"] == ["ObsValue"]
     monkeypatch.setattr(stage.shutil, "which", lambda name: "/usr/bin/ncdump")
@@ -59,7 +59,7 @@ def test_configured_default_ncdump_falls_back_only_when_missing(monkeypatch):
 
 
 def test_explicit_custom_inspector_is_not_replaced(monkeypatch):
-    import monan_jedi_workflow.obs2ioda_stage as stage
+    import monan_jedi_workflow.stages.obs2ioda_stage as stage
     run = SimpleNamespace(
         config={"inspection": {"argv": ["/custom/ncdump", "-h", "{output}"]}},
         context={},

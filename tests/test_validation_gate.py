@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from monan_jedi_workflow.validation_gate import (
+from monan_jedi_workflow.validation.validation_gate import (
     ValidationGateError,
     require_valid_manifest,
 )

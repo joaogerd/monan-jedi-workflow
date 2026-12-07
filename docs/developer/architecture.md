@@ -36,7 +36,7 @@ O `simpleWorkflow` emprega tarefas `executor: local` nesta integração. Isso **
 
 ## Exportação de ciclos: implementação atual
 
-O exportador `monan_jedi_workflow/platform_campaign.py`:
+O exportador `src/monan_jedi_workflow/experiments/platform_campaign.py`:
 
 1. Lê `schema_version: 1`, `experiment` e `calendar.start/end/interval`.
 2. Calcula horários, respeitando `calendar.end_inclusive` (padrão atual: `true`).

@@ -54,7 +54,7 @@ def case(tmp_path):
 
 
 def call(app, action, config, *extra):
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     return main(app, [action, str(config), "--cycle", T, "--json", *extra])
 
@@ -106,7 +106,7 @@ def test_pbs_submission_error_is_reported_without_contacting_scheduler(
     # Login-side orchestration is allowed to submit PBS jobs. This regression
     # test must NEVER submit to a real scheduler (especially on JACI).
     import subprocess
-    import monan_jedi_workflow.mpas_stage as mpas_stage
+    import monan_jedi_workflow.stages.mpas_stage as mpas_stage
     config = case(tmp_path)
     data = yaml.safe_load(config.read_text())
     data["site"] = {"execution": {"mode": "pbs"}}
@@ -180,7 +180,7 @@ def test_acquire_one_cycle_and_convert(tmp_path, capsys):
             "observations": str(obs),
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     for operation in ["acquire", "convert"]:
         for action in ["inspect", "check", "prepare", "run", "validate", "status"]:
@@ -226,7 +226,7 @@ def test_export_is_pure_and_inclusive(tmp_path, capsys):
             "output": "./workflow.yaml",
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     assert main("campaign", ["inspect", str(campaign), "--json"]) == 0
     report = json.loads(capsys.readouterr().out)
@@ -318,7 +318,7 @@ def test_conversion_relative_input(tmp_path, capsys):
             "observations": "obs.yaml",
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     assert (
         main("obs", ["convert", "check", str(cfg), "--cycle", T, "--json"]) == 0
@@ -372,7 +372,7 @@ def test_simpleworkflow_can_load_export(tmp_path, capsys):
             "output": "wf.yaml",
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     assert main("campaign", ["export", str(campaign), "--json"]) == 0
     assert len(load_workflow(tmp_path / "wf.yaml")["tasks"]) == 3
@@ -415,7 +415,7 @@ def test_acquisition_retry_preserves_already_acquired_sources(tmp_path, capsys):
             },
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     def args(a):
         return ["acquire", a, str(cfg), "--cycle", T, "--json"]
@@ -429,8 +429,8 @@ def test_acquisition_retry_preserves_already_acquired_sources(tmp_path, capsys):
 
 
 def test_native_application_composes_selected_observer_and_filters(tmp_path, capsys):
-    from monan_jedi_workflow.platform_config import load_operation
-    from monan_jedi_workflow.domain_cli import parse_request
+    from monan_jedi_workflow.configuration.platform_config import load_operation
+    from monan_jedi_workflow.cli.domain_cli import parse_request
 
     plugin = tmp_path / "plugins"
     (plugin / "da/base").mkdir(parents=True)
@@ -491,7 +491,7 @@ def test_native_application_composes_selected_observer_and_filters(tmp_path, cap
 
 def test_packaged_fixture_single_cycle(tmp_path, capsys):
     import shutil
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     example = Path(__file__).resolve().parents[1] / "examples/beta/experiment.yaml"
     cfg = tmp_path / "experiment.yaml"
@@ -525,7 +525,7 @@ def test_campaign_exclusive_end(tmp_path, capsys):
             "operations": ["mpas"],
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     assert main("campaign", ["inspect", str(path), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["cycles"] == 1
@@ -536,7 +536,7 @@ def test_init_validates_runtime_relative_outputs(tmp_path, capsys):
     data = yaml.safe_load((tmp_path / "science/forecast.yaml").read_text())
     data["mpas_init"] = {**data["mpas"], "run_dir": "init/{cycle_id}"}
     write(tmp_path / "science/forecast.yaml", data)
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     for action in ["prepare", "run", "validate"]:
         assert (
@@ -574,7 +574,7 @@ def test_converter_script_change_invalidates_prepared_operation(tmp_path, capsys
             "observations": "obs.yaml",
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     def args(a):
         return ["convert", a, str(cfg), "--cycle", T, "--json"]
@@ -628,7 +628,7 @@ def test_failed_converter_cannot_be_reused_as_success(tmp_path, capsys):
             },
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     def args(a):
         return ["convert", a, str(cfg), "--cycle", T, "--json"]
@@ -712,7 +712,7 @@ def test_unselected_converter_environment_does_not_block_selected_source(
             },
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     assert (
         main("obs", ["convert", "check", str(cfg), "--cycle", T, "--json"]) == 0
@@ -737,7 +737,7 @@ def test_campaign_initialization_is_exported_once(tmp_path, capsys):
             "output": "workflow.yaml",
         },
     )
-    from monan_jedi_workflow.platform_cli import main
+    from monan_jedi_workflow.cli.platform_cli import main
 
     assert main("campaign", ["export", str(config), "--json"]) == 0
     document = yaml.safe_load((tmp_path / "workflow.yaml").read_text())
@@ -778,9 +778,9 @@ def test_invalid_inspector_can_revalidate_existing_products_without_rerun(tmp_pa
     capsys.readouterr()
     # Resolve from the operation configuration rather than guessing where
     # experiment.destination is rooted; the platform owns this state path.
-    from monan_jedi_workflow.platform_config import load_operation
-    from monan_jedi_workflow.platform_cli import location
-    from monan_jedi_workflow.domain_cli import parse_request
+    from monan_jedi_workflow.configuration.platform_config import load_operation
+    from monan_jedi_workflow.cli.platform_cli import location
+    from monan_jedi_workflow.cli.domain_cli import parse_request
     request = parse_request("mpas", ["status", str(config), "--cycle", T])
     op = load_operation(request)
     state_file = location(op, request) / "state.json"

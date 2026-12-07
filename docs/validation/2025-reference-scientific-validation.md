@@ -88,7 +88,7 @@ margem automaticamente após encontrar diferenças.
 
 ```bash
 monan-jedi-workflow compare-netcdf ORIGINAL.nc CANDIDATO.nc
-python -m monan_jedi_workflow.scientific_feedback FEEDBACK.nc4 --variable airTemperature
+python -m monan_jedi_workflow.diagnostics.scientific_feedback FEEDBACK.nc4 --variable airTemperature
 ```
 
 O comparador agora percorre grupos NetCDF recursivamente, incluindo os grupos

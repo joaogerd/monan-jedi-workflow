@@ -3,7 +3,7 @@ import subprocess
 import sys
 import pytest
 import yaml
-from monan_jedi_workflow.experiment_start import create_experiment
+from monan_jedi_workflow.experiments.experiment_start import create_experiment
 
 
 def test_installed_recipe_creates_independent_case(tmp_path):
@@ -28,13 +28,13 @@ def test_installed_recipe_creates_independent_case(tmp_path):
 
 
 def test_native_variable_dependencies_resolve_in_order(tmp_path, monkeypatch):
-    from monan_jedi_workflow.stage_config import render_declared_variables
-    from monan_jedi_workflow.cycle_context import parse_cycle_time
+    from monan_jedi_workflow.configuration.stage_config import render_declared_variables
+    from monan_jedi_workflow.experiments.cycle_context import parse_cycle_time
     monkeypatch.setenv('MONAN_JEDI_INSTALL_ROOT', '/test/install')
     monkeypatch.setenv('STACK_ROOT', '/test/stack')
     for name in ['INPUT', 'MESH', 'PHYSICS', 'BMATRIX', 'GFS', 'LIBFABRIC']:
         monkeypatch.setenv(f'MONAN_{name}_ROOT', '/test/'+name)
-    monkeypatch.setattr('monan_jedi_workflow.stage_config.runtime_contract_context', lambda *a: {})
+    monkeypatch.setattr('monan_jedi_workflow.configuration.stage_config.runtime_contract_context', lambda *a: {})
     root=tmp_path/'case';create_experiment(root)
     for file,key in [('science/mpas.yaml','mpas'),('science/obs2ioda.yaml','obs2ioda')]:
         cfg=yaml.safe_load((root/file).read_text())[key]
@@ -48,7 +48,7 @@ def test_cli_existing_destination_is_friendly_and_non_destructive(tmp_path):
     marker = destination / "keep.txt"
     marker.write_text("do not modify")
     result = subprocess.run(
-        [sys.executable, "-m", "monan_jedi_workflow.experiment_start", str(destination)],
+        [sys.executable, "-m", "monan_jedi_workflow.experiments.experiment_start", str(destination)],
         capture_output=True, text=True,
     )
     assert result.returncode == 2
@@ -100,8 +100,8 @@ def test_generator_binds_runtime_commands_for_pbs(tmp_path):
 
 def test_reference_campaign_exports_login_apps_which_submit_native_pbs(tmp_path, monkeypatch):
     from dataclasses import replace
-    from monan_jedi_workflow.domain_cli import parse_request
-    from monan_jedi_workflow.platform_campaign import campaign_action
+    from monan_jedi_workflow.cli.domain_cli import parse_request
+    from monan_jedi_workflow.experiments.platform_campaign import campaign_action
     # All external scientific inputs are paths, not needed for graph construction.
     for name in ('MONAN_JEDI_INSTALL', 'STACK', 'MONAN_INPUT', 'MONAN_MESH',
                  'MONAN_PHYSICS', 'MONAN_BMATRIX', 'MONAN_LIBFABRIC', 'MONAN_GFS'):
@@ -130,7 +130,7 @@ def test_reference_campaign_exports_login_apps_which_submit_native_pbs(tmp_path,
 
 
 def test_environment_script_exports_and_checks_required_paths(tmp_path):
-    from monan_jedi_workflow.experiment_environment import REQUIRED, render_environment
+    from monan_jedi_workflow.environment.experiment_environment import REQUIRED, render_environment
     import os
     env = {}
     for key in REQUIRED:
@@ -150,7 +150,7 @@ def test_environment_script_exports_and_checks_required_paths(tmp_path):
 
 
 def test_environment_script_reports_missing_paths_before_campaign(tmp_path):
-    from monan_jedi_workflow.experiment_environment import REQUIRED, render_environment
+    from monan_jedi_workflow.environment.experiment_environment import REQUIRED, render_environment
     import os
     env = {key: str(tmp_path / key) for key in REQUIRED}
     script = tmp_path / 'environment.sh'
@@ -165,7 +165,7 @@ def test_environment_script_reports_missing_paths_before_campaign(tmp_path):
 
 
 def test_configure_existing_environment_preserves_scientific_case(tmp_path):
-    from monan_jedi_workflow.experiment_start import configure_existing_environment
+    from monan_jedi_workflow.experiments.experiment_start import configure_existing_environment
     root = tmp_path / 'case'
     create_experiment(root, runtime_bin=tmp_path / 'env/bin')
     env_file = root / 'environment.sh'
@@ -251,7 +251,7 @@ def test_generator_rejects_invalid_start_without_creating_experiment(tmp_path, s
 def test_cli_can_create_cross_year_case_from_start(tmp_path):
     dest = tmp_path / 'new-year'
     result = subprocess.run([
-        sys.executable, '-m', 'monan_jedi_workflow.experiment_start',
+        sys.executable, '-m', 'monan_jedi_workflow.experiments.experiment_start',
         str(dest), '--start', '2023-01-01T00:00:00Z',
     ], text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
@@ -262,8 +262,8 @@ def test_cli_can_create_cross_year_case_from_start(tmp_path):
 
 def test_date_input_preflight_requires_only_selected_cycle_files(tmp_path, monkeypatch):
     from types import SimpleNamespace
-    import monan_jedi_workflow.experiment_start as startmod
-    from monan_jedi_workflow import wps_stage, obs2ioda_stage
+    import monan_jedi_workflow.experiments.experiment_start as startmod
+    from monan_jedi_workflow.stages import wps_stage, obs2ioda_stage
     root = tmp_path / 'case'
     startmod.create_experiment(root, start='2024-02-29T00:00:00Z')
     raw_gfs = tmp_path / 'gfs' / '2024022818.grib2'
@@ -309,7 +309,7 @@ def test_arbitrary_dates_are_explicit_not_overwritten_by_september(tmp_path):
 
 
 def test_suggest_available_dates_requires_two_real_cycles_and_previous_gfs(tmp_path):
-    from monan_jedi_workflow.experiment_start import suggest_available_dates
+    from monan_jedi_workflow.experiments.experiment_start import suggest_available_dates
     input_root = tmp_path / 'inputs'
     gfs_root = tmp_path / 'gfs'
     prepnr = input_root / 'observations/prepnr/2024'
@@ -336,8 +336,8 @@ def test_suggest_available_dates_requires_two_real_cycles_and_previous_gfs(tmp_p
 def test_nonseptember_campaign_exports_all_correct_native_stage_dates(
     tmp_path, monkeypatch, start, initial
 ):
-    from monan_jedi_workflow.domain_cli import parse_request
-    from monan_jedi_workflow.platform_campaign import campaign_action
+    from monan_jedi_workflow.cli.domain_cli import parse_request
+    from monan_jedi_workflow.experiments.platform_campaign import campaign_action
     for name in ('MONAN_JEDI_INSTALL', 'STACK', 'MONAN_INPUT', 'MONAN_MESH',
                  'MONAN_PHYSICS', 'MONAN_BMATRIX', 'MONAN_LIBFABRIC', 'MONAN_GFS'):
         monkeypatch.setenv(name + '_ROOT', str(tmp_path / name))

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from monan_jedi_workflow.obs2ioda_stage import (
+from monan_jedi_workflow.stages.obs2ioda_stage import (
     Obs2IODADoctorError,
     Obs2IODAValidationError,
     doctor_obs2ioda,

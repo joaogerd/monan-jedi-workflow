@@ -7,7 +7,7 @@ from subprocess import CompletedProcess
 
 import pytest
 
-from monan_jedi_workflow.scheduler import PBSError, query
+from monan_jedi_workflow.execution.scheduler import PBSError, query
 
 
 def _completed(argv: list[str], returncode: int, stdout: str = "", stderr: str = "") -> CompletedProcess[str]:
@@ -44,7 +44,7 @@ def test_query_reads_finished_job_from_pbs_history(monkeypatch) -> None:
         commands.append(command)
         return responses.popleft()
 
-    monkeypatch.setattr("monan_jedi_workflow.scheduler.subprocess.run", fake_run)
+    monkeypatch.setattr("monan_jedi_workflow.execution.scheduler.subprocess.run", fake_run)
 
     assert query("363911.pbs-ha") == (True, "F")
     assert commands == [
@@ -56,7 +56,7 @@ def test_query_reads_finished_job_from_pbs_history(monkeypatch) -> None:
 def test_query_preserves_real_qstat_failures(monkeypatch) -> None:
     """Scheduler/server failures must not be mistaken for normal completion."""
     monkeypatch.setattr(
-        "monan_jedi_workflow.scheduler.subprocess.run",
+        "monan_jedi_workflow.execution.scheduler.subprocess.run",
         lambda command, **_kwargs: _completed(
             command,
             1,

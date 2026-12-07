@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from monan_jedi_workflow.cli_extended import _parser
+from monan_jedi_workflow.cli.cli_extended import _parser
 
 
 def test_new_cycle_stage_commands_accept_cycle_arguments() -> None:

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 from netCDF4 import Dataset
 
-from monan_jedi_workflow.netcdf_compare import compare_netcdf, main
+from monan_jedi_workflow.validation.netcdf_compare import compare_netcdf, main
 
 
 def _write(path: Path, *, file_id: str, offset: float = 0.0) -> None:

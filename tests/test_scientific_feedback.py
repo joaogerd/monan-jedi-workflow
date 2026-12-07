@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from netCDF4 import Dataset
-from monan_jedi_workflow.scientific_feedback import paired_feedback
+from monan_jedi_workflow.diagnostics.scientific_feedback import paired_feedback
 
 
 def test_paired_feedback_uses_intersection_and_masks(tmp_path):

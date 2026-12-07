@@ -7,7 +7,7 @@ import json
 
 import yaml
 
-from monan_jedi_workflow.corrected_campaign import (
+from monan_jedi_workflow.experiments.corrected_campaign import (
     _cycles,
     build_corrected_campaign_workflow,
 )

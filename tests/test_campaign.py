@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from monan_jedi_workflow import campaign
-from monan_jedi_workflow.campaign import (
+from monan_jedi_workflow.experiments import campaign
+from monan_jedi_workflow.experiments.campaign import (
     CampaignSpec,
     PreflightItem,
     PreflightReport,
@@ -14,7 +14,7 @@ from monan_jedi_workflow.campaign import (
     preflight_campaign,
     run_campaign,
 )
-from monan_jedi_workflow.stage_config import StageConfigurationError
+from monan_jedi_workflow.configuration.stage_config import StageConfigurationError
 
 
 def _spec(tmp_path: Path) -> CampaignSpec:

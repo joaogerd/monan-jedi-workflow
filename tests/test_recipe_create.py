@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from monan_jedi_workflow.recipe_config import load_recipe, resolve_settings
-from monan_jedi_workflow.experiment_start import _duration, create_experiment
+from monan_jedi_workflow.configuration.recipe_config import load_recipe, resolve_settings
+from monan_jedi_workflow.experiments.experiment_start import _duration, create_experiment
 
 
 def test_builtin_recipe_has_documented_defaults():
@@ -45,7 +45,7 @@ def test_duration():
 
 @pytest.mark.parametrize("duration,expected", [("PT6H", 2), ("P3D", 13), ("P7D", 29)])
 def test_materialization_all_background_links(tmp_path, monkeypatch, duration, expected):
-    import monan_jedi_workflow.experiment_start as module
+    import monan_jedi_workflow.experiments.experiment_start as module
 
     monkeypatch.setattr(
         module, "load_project_site",
@@ -73,8 +73,8 @@ def test_materialization_all_background_links(tmp_path, monkeypatch, duration, e
 def test_external_resolution_and_three_hour_contract(tmp_path, monkeypatch):
     """A fully specified scientific profile may change both mesh and cadence."""
     import shutil
-    import monan_jedi_workflow.experiment_start as module
-    from monan_jedi_workflow.recipe_config import select_science
+    import monan_jedi_workflow.experiments.experiment_start as module
+    from monan_jedi_workflow.configuration.recipe_config import select_science
 
     source, bundled = load_recipe("mpas-jedi-3dvar")
     recipe_dir = tmp_path / "recipes" / "custom"
@@ -146,9 +146,10 @@ def test_builtin_resources_follow_loaded_source_and_not_namespace_search_path():
 
     The descriptors and science tree must belong to the code actually imported.
     """
-    import monan_jedi_workflow.recipe_config as module
+    import monan_jedi_workflow.configuration.recipe_config as module
 
-    root = Path(module.__file__).resolve().parent
+    from monan_jedi_workflow import recipes
+    root = Path(recipes.__file__).resolve().parent.parent
     assert module.recipe_directory("mpas-jedi-3dvar") == root / "recipes" / "mpas-jedi-3dvar"
     science, descriptor = module.load_recipe("mpas-jedi-3dvar")
     assert science == root / "recipes" / "mpas-jedi-3dvar" / "science"
@@ -159,7 +160,7 @@ def test_builtin_resources_follow_loaded_source_and_not_namespace_search_path():
 
 def test_builtin_recipe_is_self_contained():
     """A recipe must not depend on legacy catalog/reference-20250901."""
-    import monan_jedi_workflow.recipe_config as module
+    import monan_jedi_workflow.configuration.recipe_config as module
     source, descriptor = module.load_recipe("mpas-jedi-3dvar")
     root = module.recipe_directory("mpas-jedi-3dvar")
     assert descriptor["science_source"] == "science"
@@ -174,8 +175,8 @@ def test_builtin_recipe_is_self_contained():
 
 def test_legacy_catalog_alias_uses_canonical_science_tree():
     """Compatibility without storing duplicate copies of science files."""
-    from monan_jedi_workflow.platform_config import reference
-    from monan_jedi_workflow.recipe_config import load_recipe
+    from monan_jedi_workflow.configuration.platform_config import reference
+    from monan_jedi_workflow.configuration.recipe_config import load_recipe
     source, _ = load_recipe("mpas-jedi-3dvar")
     assert reference("catalog:reference-20250901/jedi.yaml", Path.cwd()) == source / "jedi.yaml"
     assert reference("catalog:reference-20250901", Path.cwd()) == source
@@ -184,7 +185,7 @@ def test_legacy_catalog_alias_uses_canonical_science_tree():
 
 def test_timestep_override_is_materialized_in_full_resolution_templates(tmp_path, monkeypatch):
     """A new case may explicitly vary MPAS dt without altering its source recipe."""
-    import monan_jedi_workflow.experiment_start as module
+    import monan_jedi_workflow.experiments.experiment_start as module
 
     science, desc = load_recipe("mpas-jedi-3dvar")
     settings = resolve_settings(desc, overrides={"timestep": 600})
@@ -196,7 +197,7 @@ def test_timestep_override_is_materialized_in_full_resolution_templates(tmp_path
         case, start="2026-01-30T00:00:00Z",
         recipe_source=science, settings=settings,
     )
-    from monan_jedi_workflow.scientific_parameters import _FULL_RESOLUTION_TEMPLATES
+    from monan_jedi_workflow.experiments.scientific_parameters import _FULL_RESOLUTION_TEMPLATES
     for name in _FULL_RESOLUTION_TEMPLATES:
         generated = (case / "science" / name).read_text()
         assert "config_dt = 600" in generated
@@ -210,7 +211,7 @@ def test_timestep_override_is_materialized_in_full_resolution_templates(tmp_path
 def test_timestep_override_fails_before_case_creation_for_inconsistent_templates(tmp_path, monkeypatch):
     """No half-configured case if science templates disagree about MPAS dt."""
     import shutil
-    import monan_jedi_workflow.experiment_start as module
+    import monan_jedi_workflow.experiments.experiment_start as module
     source, desc = load_recipe("mpas-jedi-3dvar")
     science = tmp_path / "science"
     shutil.copytree(source, science)
@@ -225,7 +226,7 @@ def test_timestep_override_fails_before_case_creation_for_inconsistent_templates
 
 
 def test_shared_science_60km_geometry_and_timing(tmp_path, monkeypatch):
-    import monan_jedi_workflow.experiment_start as module
+    import monan_jedi_workflow.experiments.experiment_start as module
 
     source, descriptor = load_recipe("mpas-jedi-3dvar")
     settings = resolve_settings(descriptor, overrides={"resolution": "60km", "timestep": 300})

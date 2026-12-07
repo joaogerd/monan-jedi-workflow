@@ -78,10 +78,10 @@ Após preencher **todos** os caminhos de `configs/sites/jaci/machine.yaml.exampl
 
 ```bash
 # Os exemplos devem ser configurados antes da verificação de existência.
-python -m monan_jedi_workflow.unified_cli experiment machine validate \
+python -m monan_jedi_workflow.cli.unified_cli experiment machine validate \
   /caminho/para/meu-machine.yaml --check-paths
 
-python -m monan_jedi_workflow.unified_cli experiment create \
+python -m monan_jedi_workflow.cli.unified_cli experiment create \
   /caminho/para/novo-experimento   --machine /caminho/para/meu-machine.yaml   --start 2026-01-30T00:00:00Z
 ```
 

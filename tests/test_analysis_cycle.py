@@ -1,8 +1,8 @@
 import pytest
 
-from monan_jedi_workflow.analysis_cycle import analysis_cycle_context
-from monan_jedi_workflow.cycle_context import parse_cycle_time
-from monan_jedi_workflow.stage_config import StageConfigurationError
+from monan_jedi_workflow.experiments.analysis_cycle import analysis_cycle_context
+from monan_jedi_workflow.experiments.cycle_context import parse_cycle_time
+from monan_jedi_workflow.configuration.stage_config import StageConfigurationError
 
 
 def test_reference_fgat_time_context() -> None:

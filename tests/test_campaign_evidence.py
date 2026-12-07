@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 import yaml
 
-from monan_jedi_workflow.campaign_evidence import (
+from monan_jedi_workflow.diagnostics.campaign_evidence import (
     collect_evidence, parse_cost, parse_cost_components, render_evidence,
 )
 

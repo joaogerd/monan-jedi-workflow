@@ -6,7 +6,7 @@ from netCDF4 import Dataset
 import pytest
 import yaml
 
-from monan_jedi_workflow.scientific_plots import collect, main
+from monan_jedi_workflow.diagnostics.scientific_plots import collect, main
 
 
 def campaign(tmp_path):
@@ -94,7 +94,7 @@ def test_render_png_csv_and_manifest(tmp_path):
 
 def test_spatial_diagnostics_are_registered_in_manifest(tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
-    from monan_jedi_workflow import spatial_plots
+    from monan_jedi_workflow.diagnostics import spatial_plots
 
     root = campaign(tmp_path)
     reference = tmp_path / "reference"

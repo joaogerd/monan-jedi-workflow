@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from monan_jedi_workflow.background_stage import check_background, publish_background
+from monan_jedi_workflow.stages.background_stage import check_background, publish_background
 
 
 def _mpas_config(root: Path, experiment: Path) -> None:

@@ -7,8 +7,8 @@ from pathlib import Path
 import yaml
 import pytest
 
-from monan_jedi_workflow.scientific_environment import render_native_site_setup
-from monan_jedi_workflow.experiment_start import create_experiment
+from monan_jedi_workflow.environment.scientific_environment import render_native_site_setup
+from monan_jedi_workflow.experiments.experiment_start import create_experiment
 
 
 def test_site_environment_is_rendered_by_shared_main_utility(tmp_path, monkeypatch):
@@ -19,7 +19,7 @@ def test_site_environment_is_rendered_by_shared_main_utility(tmp_path, monkeypat
         seen.append(Path(path))
         return "module purge\nmodule load test\nexport LD_LIBRARY_PATH=/example/lib\n"
     monkeypatch.setattr(
-        "monan_jedi_workflow.scientific_environment.render_site_environment_block",
+        "monan_jedi_workflow.environment.scientific_environment.render_site_environment_block",
         fake_render,
     )
     output = render_native_site_setup({"site_config": "site.yaml"}, config_dir=tmp_path)
@@ -63,8 +63,8 @@ def test_new_first_experiment_all_native_stages_reference_shared_site(tmp_path):
 
 
 @pytest.mark.parametrize("stage_module", [
-    "monan_jedi_workflow.mpas_stage",
-    "monan_jedi_workflow.jedi_stage",
+    "monan_jedi_workflow.stages.mpas_stage",
+    "monan_jedi_workflow.stages.jedi_stage",
 ])
 def test_native_mpi_pbs_sources_site_before_launcher(tmp_path, monkeypatch, stage_module):
     import importlib
@@ -149,7 +149,7 @@ def test_real_main_site_renderer_loads_stack_before_native_jobs(tmp_path, monkey
 
 def test_wps_and_obs_native_pbs_use_same_site_bootstrap(tmp_path, monkeypatch):
     import subprocess
-    import monan_jedi_workflow.native_pbs as native
+    import monan_jedi_workflow.execution.native_pbs as native
     monkeypatch.delenv("PBS_JOBID", raising=False)
     monkeypatch.setattr(
         native, "render_native_site_setup",

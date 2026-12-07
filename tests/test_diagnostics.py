@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import subprocess
 
-from monan_jedi_workflow.diagnostics import diagnose, main
+from monan_jedi_workflow.diagnostics.diagnostics import diagnose, main
 
 
 def _failed_mpas_init(tmp_path):
@@ -38,7 +38,7 @@ def test_diagnose_missing_libfabric_groups_128_rank_errors(tmp_path, monkeypatch
             "    job_state = F\n    Exit_status = 127\n"
             "    resources_used.mem = 0kb\n", "",
         )
-    monkeypatch.setattr("monan_jedi_workflow.diagnostics.subprocess.run", fake_run)
+    monkeypatch.setattr("monan_jedi_workflow.diagnostics.diagnostics.subprocess.run", fake_run)
     report = diagnose(root)
     assert report["status"] == "failure"
     assert report["diagnosis"]["code"] == "missing-shared-library"
@@ -52,7 +52,7 @@ def test_diagnose_does_not_require_scheduler(tmp_path, monkeypatch):
     root = _failed_mpas_init(tmp_path)
     def forbid(*args, **kwargs):
         raise AssertionError("qstat should not run when --no-pbs")
-    monkeypatch.setattr("monan_jedi_workflow.diagnostics.subprocess.run", forbid)
+    monkeypatch.setattr("monan_jedi_workflow.diagnostics.diagnostics.subprocess.run", forbid)
     report = diagnose(root, query_pbs=False)
     assert report["diagnosis"]["code"] == "missing-shared-library"
 
@@ -86,7 +86,7 @@ def test_diagnose_verbose_preserves_full_pbs_evidence(tmp_path, capsys, monkeypa
             "    job_state = F\n    Exit_status = 127\n"
             "    Output_Path = host:/p/outputs\n", "",
         )
-    monkeypatch.setattr("monan_jedi_workflow.diagnostics.subprocess.run", fake_run)
+    monkeypatch.setattr("monan_jedi_workflow.diagnostics.diagnostics.subprocess.run", fake_run)
     assert main([str(root), "--verbose"]) == 0
     out = capsys.readouterr().out
     assert "DETALHES TÉCNICOS" in out

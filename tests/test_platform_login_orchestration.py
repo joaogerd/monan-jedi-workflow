@@ -5,14 +5,14 @@ import subprocess
 
 import pytest
 
-from monan_jedi_workflow import platform_backend
-from monan_jedi_workflow.native_pbs import native_pbs_run
+from monan_jedi_workflow.execution import platform_backend
+from monan_jedi_workflow.execution.native_pbs import native_pbs_run
 
 
 @pytest.mark.parametrize("key,module_name,submit_name", [
-    ("jedi", "monan_jedi_workflow.jedi_stage", "submit_jedi"),
-    ("mpas", "monan_jedi_workflow.mpas_stage", "submit_mpas"),
-    ("mpas_init", "monan_jedi_workflow.init_stage", "submit_mpas_init"),
+    ("jedi", "monan_jedi_workflow.stages.jedi_stage", "submit_jedi"),
+    ("mpas", "monan_jedi_workflow.stages.mpas_stage", "submit_mpas"),
+    ("mpas_init", "monan_jedi_workflow.stages.init_stage", "submit_mpas_init"),
 ])
 def test_login_stage_submits_own_native_pbs(monkeypatch, tmp_path, key, module_name, submit_name):
     import importlib
@@ -39,7 +39,7 @@ def test_no_nested_pbs_submission_from_python_stage(monkeypatch, tmp_path):
 
 
 def test_native_pbs_submits_no_python_in_compute_script(monkeypatch, tmp_path):
-    import monan_jedi_workflow.native_pbs as helper
+    import monan_jedi_workflow.execution.native_pbs as helper
     monkeypatch.delenv("PBS_JOBID", raising=False)
     calls = []
     def fake_run(argv, **kwargs):

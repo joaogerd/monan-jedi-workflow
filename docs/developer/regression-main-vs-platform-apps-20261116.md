@@ -20,13 +20,13 @@ consequences, not independent scientific failures.
 
 The `main` branch already provides:
 
-- `monan_jedi_workflow/site.py:render_site_environment_block()`: applies
+- `src/monan_jedi_workflow/environment/site.py:render_site_environment_block()`: applies
   JACI's site setup, `module purge`, `STACK_SITE_SETUP`,
   `STACK_MODULE_ROOT`, `STACK_ENV_MODULE` and module loading, then
   configures paths for the installed MONAN-JEDI binaries and libraries.
-- `monan_jedi_workflow/site.py:runtime_contract_context()`: validates
+- `src/monan_jedi_workflow/environment/site.py:runtime_contract_context()`: validates
   installed ecosystem runtime manifest v2, avoiding hardcoded stack choices.
-- `monan_jedi_workflow/render.py:render_pbs()`: supports a
+- `src/monan_jedi_workflow/execution/render.py:render_pbs()`: supports a
   `pbs.bootstrap` block that runs before launching the scientific command.
 
 The branch introduced `catalog/reference-20250901` and Python domain

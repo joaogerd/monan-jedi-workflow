@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from monan_jedi_workflow.mpas_pipeline import build_plan, load_pipeline_run, validate_contract
-from monan_jedi_workflow.mpas_stage import prepare_mpas, submit_mpas
+from monan_jedi_workflow.stages.mpas_pipeline import build_plan, load_pipeline_run, validate_contract
+from monan_jedi_workflow.stages.mpas_stage import prepare_mpas, submit_mpas
 
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -207,7 +207,7 @@ def test_repeated_submit_does_not_create_duplicate_pbs_job(tmp_path: Path, monke
         calls.append((args, kwargs))
         return Result()
 
-    monkeypatch.setattr("monan_jedi_workflow.mpas_stage.subprocess.run", fake_run)
+    monkeypatch.setattr("monan_jedi_workflow.stages.mpas_stage.subprocess.run", fake_run)
     assert submit_mpas(config, "2018-04-15T00:00:00Z") == "123.jaci"
     assert submit_mpas(config, "2018-04-15T00:00:00Z") == "123.jaci"
     assert len(calls) == 1
@@ -249,7 +249,7 @@ def test_new_submission_archives_previous_logs_without_touching_products(
         stderr = ""
 
     monkeypatch.setattr(
-        "monan_jedi_workflow.mpas_stage.subprocess.run", lambda *args, **kwargs: Result()
+        "monan_jedi_workflow.stages.mpas_stage.subprocess.run", lambda *args, **kwargs: Result()
     )
     assert submit_mpas(config, "2018-04-15T00:00:00Z") == "456.jaci"
     assert not stale.exists()

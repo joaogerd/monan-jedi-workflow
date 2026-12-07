@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | `docs/configuration/campaign.md` | Ensinava `campaign.duration`, `profile` e `execution.swf_command`; `platform_campaign.py` usa `schema_version: 1`, `experiment`, `calendar`, `operations` e `output`. | **Reescrito** com schema da plataforma atual |
 | `docs/troubleshooting.md` | Recomendava `monan-jedi-workflow campaign create/run/status` como rotina principal. | Removido; substituído por `diagnose` e pelo tutorial |
-| `README.md`, `docs/first-experiment.md` | Duplicavam caminhos de onboarding e usavam `python -m monan_jedi_workflow.experiment_start` como entrada principal. | README reescrito; tutorial como referência; guia duplicado removido |
+| `README.md`, `docs/first-experiment.md` | Duplicavam caminhos de onboarding e usavam `python -m monan_jedi_workflow.experiments.experiment_start` como entrada principal. | README reescrito; tutorial como referência; guia duplicado removido |
 | `docs/developer/domain-cli-contract.md` | Afirmava que executáveis independentes ainda não estavam instalados; `pyproject.toml` e `command_entrypoints.py` já os declaram. | Removido |
 | `docs/architecture.md` | Descrevia a arquitetura anterior usando somente um caso histórico de 2018. | Substituído por `docs/developer/architecture.md` verificado contra a plataforma atual |
 | `docs/developer/adr/0005-native-cycle-campaigns.md` | Descrevia DAG estruturalmente constante, enquanto `platform_campaign.py` ainda expande tarefas `c00000`, `c00001` etc. | Mantido como **proposta futura ainda não implementada**, não como contrato operacional |
@@ -71,7 +71,7 @@ As decisões científicas e de arquitetura que ainda têm relevância foram pres
 | Evidência científica de versões/datas específicas | `validation/2025-reference-scientific-validation.md` e auditoria de regressão |
 | Políticas de colaboração | [CONTRIBUTING](../CONTRIBUTING.md) e `developer/documentation-policy.md` |
 
-Os arquivos em `examples/`, `monan_jedi_workflow/catalog/smoke/` e `monan_jedi_workflow/recipes/` integram os artefatos de referência, mas **não** devem ser confundidos com defaults científicos universais. Os exemplos com `EDITAR` são templates incompletos.
+Os arquivos em `examples/`, `monan_jedi_workflow/catalog/smoke/` e `recipes/` integram os artefatos de referência, mas **não** devem ser confundidos com defaults científicos universais. Os exemplos com `EDITAR` são templates incompletos.
 
 ## Situação após revisão de 24/11/2026
 

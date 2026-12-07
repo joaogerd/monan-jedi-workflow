@@ -7,7 +7,7 @@ T = '2025-09-01T00:00:00Z'
 VERBS = ('inspect', 'check', 'prepare', 'run', 'validate', 'status')
 
 def parse(app, args):
-    from monan_jedi_workflow.domain_cli import parse_request
+    from monan_jedi_workflow.cli.domain_cli import parse_request
     return parse_request(app, args)
 
 @pytest.mark.parametrize('app,operation,prefix', [
@@ -68,7 +68,7 @@ def test_parser_does_not_read_files_or_import_backends(tmp_path):
     import sys
     script = '''
 import builtins, sys
-from monan_jedi_workflow.domain_cli import parse_request
+from monan_jedi_workflow.cli.domain_cli import parse_request
 
 def reject(*args, **kwargs):
     raise AssertionError('parser must not read files')
@@ -82,9 +82,9 @@ for app, prefix in [('jedi', []), ('mpas', []), ('diagnostics', []),
 for verb in ('inspect', 'check', 'export'):
     parse_request('campaign', [verb, '/missing/campaign.yaml'])
 assert not any(name in sys.modules for name in (
-    'monan_jedi_workflow.cli_frontend', 'monan_jedi_workflow.campaign',
-    'monan_jedi_workflow.jedi_stage', 'monan_jedi_workflow.mpas_stage',
-    'monan_jedi_workflow.obs_acquisition', 'monan_jedi_workflow.scheduler'))
+    'monan_jedi_workflow.cli.cli_frontend', 'monan_jedi_workflow.experiments.campaign',
+    'monan_jedi_workflow.stages.jedi_stage', 'monan_jedi_workflow.stages.mpas_stage',
+    'monan_jedi_workflow.observations.obs_acquisition', 'monan_jedi_workflow.execution.scheduler'))
 '''
     result = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

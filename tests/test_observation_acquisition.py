@@ -4,12 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from monan_jedi_workflow.cycle_context import parse_cycle_time
-from monan_jedi_workflow.input_acquisition import InputUnavailable
-import monan_jedi_workflow.observation_acquisition as acquire
-import monan_jedi_workflow.obs_acquisition as legacy
-import monan_jedi_workflow.platform_backend as backend
-import monan_jedi_workflow.obs2ioda_stage as obs
+from monan_jedi_workflow.experiments.cycle_context import parse_cycle_time
+from monan_jedi_workflow.observations.input_acquisition import InputUnavailable
+import monan_jedi_workflow.observations.observation_acquisition as acquire
+import monan_jedi_workflow.observations.obs_acquisition as legacy
+import monan_jedi_workflow.execution.platform_backend as backend
+import monan_jedi_workflow.stages.obs2ioda_stage as obs
 
 
 def setup_case(tmp_path, monkeypatch, *, config=None):
@@ -94,7 +94,7 @@ def test_custom_provider_overrides_default_without_fabricating(tmp_path, monkeyp
 
 
 def test_historical_gdex_provider_switches_with_year():
-    from monan_jedi_workflow.cycle_context import parse_cycle_time
+    from monan_jedi_workflow.experiments.cycle_context import parse_cycle_time
     prior = acquire._default_provider(
         "prepbufr-conventional", parse_cycle_time("2024-02-29T00:00:00Z")
     )
@@ -109,8 +109,8 @@ def test_historical_gdex_provider_switches_with_year():
 
 
 def test_leap_day_provider_renders_only_requested_cycle():
-    from monan_jedi_workflow.cycle_context import parse_cycle_time
-    from monan_jedi_workflow.obs_acquisition import _render
+    from monan_jedi_workflow.experiments.cycle_context import parse_cycle_time
+    from monan_jedi_workflow.observations.obs_acquisition import _render
     cycle = parse_cycle_time("2024-02-29T06:00:00Z")
     pre = acquire._default_provider("prepbufr-conventional", cycle)
     gps = acquire._default_provider("gpsro-gnssro", cycle)

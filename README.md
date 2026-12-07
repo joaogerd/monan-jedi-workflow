@@ -100,3 +100,7 @@ O diagnóstico é somente leitura. **Não apague** `.simpleworkflow/`, manifests
 **Evidência obtida:** campanha independente de sete dias na JACI (30/01–06/02/2026), com 29 análises, 28 previsões entre ciclos, 267 tarefas concluídas e diagnósticos de convergência/consistência observacional. [Relatório institucional M3/M4](https://github.com/GAD-DIMNT-CPTEC/monan-jedi-2026/blob/main/docs/relatorios/M3_7dias_2026-01.md).
 
 **Ainda fora desse escopo:** generalização científica para outras resoluções, warm start, retomada após falhas arbitrárias e verificação independente da previsão. A integração de branches exige testes automáticos e conferência dos comandos de instalação e documentação no commit integrado.
+
+## Source organization
+
+Python implementation lives in `src/monan_jedi_workflow/`, grouped by responsibility. Scientific recipes live in `recipes/`. See [repository layout](docs/developer/repository-layout.md) for the directory map and installation details.

@@ -1,4 +1,4 @@
-from monan_jedi_workflow.cycle_context import parse_cycle_time
+from monan_jedi_workflow.experiments.cycle_context import parse_cycle_time
 
 
 def test_cycle_context_renders_mpas_and_valid_time() -> None:

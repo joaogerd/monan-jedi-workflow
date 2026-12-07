@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from monan_jedi_workflow import cli
+from monan_jedi_workflow.cli import cli
 
 
 def test_cycle_stage_commands_require_cycle_time() -> None:

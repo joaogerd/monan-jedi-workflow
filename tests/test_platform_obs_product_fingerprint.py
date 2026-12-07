@@ -2,9 +2,9 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-import monan_jedi_workflow.platform_cli as cli
-import monan_jedi_workflow.platform_backend as backend
-import monan_jedi_workflow.obs2ioda_stage as obs
+import monan_jedi_workflow.cli.platform_cli as cli
+import monan_jedi_workflow.execution.platform_backend as backend
+import monan_jedi_workflow.stages.obs2ioda_stage as obs
 
 
 def test_observation_outputs_never_change_input_fingerprint(tmp_path, monkeypatch):
@@ -33,7 +33,7 @@ def test_observation_outputs_never_change_input_fingerprint(tmp_path, monkeypatc
     monkeypatch.setattr(backend, "materialize", lambda _op, d: d)
     monkeypatch.setattr(backend, "render_run", lambda _op, _request, _dir: run)
     monkeypatch.setattr(obs, "_build_plan", lambda _run: plan)
-    import monan_jedi_workflow.obs_cycle_stage as cycle_stage
+    import monan_jedi_workflow.stages.obs_cycle_stage as cycle_stage
     monkeypatch.setattr(cycle_stage, "_resolve_plan", lambda _run, p: (p, []))
     monkeypatch.setattr(obs, "_render_inspection", lambda *args: {
         "argv": [str(inspection), str(output)],

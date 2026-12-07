@@ -2,7 +2,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from monan_jedi_workflow.diagnostics import diagnose, _workflow_failure
+from monan_jedi_workflow.diagnostics.diagnostics import diagnose, _workflow_failure
 
 
 def test_doctor_reports_swf_root_cause_and_does_not_mutate_state(tmp_path):

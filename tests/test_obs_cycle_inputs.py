@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from monan_jedi_workflow.obs_cycle_inputs import cycle_candidate, resolve_cycle_input
+from monan_jedi_workflow.observations.obs_cycle_inputs import cycle_candidate, resolve_cycle_input
 
 
 def cycle(iso="2026-01-31T00:00:00Z"):

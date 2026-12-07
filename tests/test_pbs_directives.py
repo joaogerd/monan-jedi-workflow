@@ -1,6 +1,6 @@
 import pytest
 
-from monan_jedi_workflow.pbs_directives import pbs_header_lines
+from monan_jedi_workflow.execution.pbs_directives import pbs_header_lines
 
 
 @pytest.mark.parametrize("queue", ["pesqmini", "pesqmidi", "  pesqmini\t"])
@@ -49,7 +49,7 @@ def test_repeated_render_does_not_duplicate_exclusive_placement() -> None:
 
 
 def test_scientific_pbs_bootstrap_uses_configured_libfabric_not_personal_path() -> None:
-    from monan_jedi_workflow.pbs_directives import pbs_runtime_library_lines
+    from monan_jedi_workflow.execution.pbs_directives import pbs_runtime_library_lines
     script = "\\n".join(pbs_runtime_library_lines())
     assert "MONAN_LIBFABRIC_ROOT" in script
     assert "LD_LIBRARY_PATH" in script

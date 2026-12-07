@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from monan_jedi_workflow.obs2ioda_stage import prepare_obs2ioda, run_obs2ioda
+from monan_jedi_workflow.stages.obs2ioda_stage import prepare_obs2ioda, run_obs2ioda
 
 
 def test_obs2ioda_stage_prepares_and_runs_cycle_converter(tmp_path: Path) -> None:

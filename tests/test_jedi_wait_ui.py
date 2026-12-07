@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import io
 
-from monan_jedi_workflow import cli
-from monan_jedi_workflow import jedi_wait_ui
+from monan_jedi_workflow.cli import cli
+from monan_jedi_workflow.cli import jedi_wait_ui
 
 
 class _TTY(io.StringIO):

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import yaml
 
-from monan_jedi_workflow.cycle_doctor import doctor_cycle
+from monan_jedi_workflow.validation.cycle_doctor import doctor_cycle
 
 
 def _write_minimal_jedi_config(root: Path) -> None:

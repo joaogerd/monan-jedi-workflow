@@ -36,3 +36,5 @@ validation/cycled-da-2018041500/mpas.yaml
 .vscode/
 .idea/
 *.swp
+
+dist/

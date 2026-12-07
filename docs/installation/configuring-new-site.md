@@ -88,9 +88,9 @@ Use o módulo do checkout para evitar misturar o código em desenvolvimento com 
 
 ```bash
 MACHINE="$HOME/.config/monan-jedi/machine.yaml"
-python -m monan_jedi_workflow.unified_cli experiment machine validate "$MACHINE"
-python -m monan_jedi_workflow.unified_cli experiment machine validate "$MACHINE" --check-paths
-python -m monan_jedi_workflow.unified_cli experiment machine show "$MACHINE"
+python -m monan_jedi_workflow.cli.unified_cli experiment machine validate "$MACHINE"
+python -m monan_jedi_workflow.cli.unified_cli experiment machine validate "$MACHINE" --check-paths
+python -m monan_jedi_workflow.cli.unified_cli experiment machine show "$MACHINE"
 ```
 
 - A primeira validação verifica o **schema**; pode passar sem instalações científicas.
@@ -108,7 +108,7 @@ MACHINE="$HOME/.config/monan-jedi/machine.yaml"
 CASE="/diretorio-gravavel/experiments/primeiro-teste"
 test ! -e "$CASE" || { echo "O caso ja existe; nao sobrescrever"; exit 1; }
 
-python -m monan_jedi_workflow.unified_cli experiment create "$CASE" \
+python -m monan_jedi_workflow.cli.unified_cli experiment create "$CASE" \
   --machine "$MACHINE" \
   --start 2026-01-30T00:00:00Z
 
@@ -165,7 +165,7 @@ O formato legado `site.yaml` continua suportado por `experiment create --site` e
 | Erro `execution.stages` | Preencher todos os recursos dos cinco estágios obrigatórios; revisar os limites das filas |
 | Backend `local` ou `slurm` rejeitado no `create` | Limitação deliberada da versão atual, não um defeito da validação |
 | `experiment check-inputs` falha | Confirmar GFS e observações **na data do ciclo**, sem reutilização silenciosa |
-| `ncdump` ausente | Na inspeção padrão `ncdump -h`, Obs2IODA pode usar o fallback `monan_jedi_workflow.ioda_header` via `netCDF4`; verificar a versão do pacote carregado |
+| `ncdump` ausente | Na inspeção padrão `ncdump -h`, Obs2IODA pode usar o fallback `monan_jedi_workflow.observations.ioda_header` via `netCDF4`; verificar a versão do pacote carregado |
 | Um estágio falha após `run` | Preservar estado e logs; executar `experiment status` e `diagnose`, sem reset |
 
 ## 10. Critério de conclusão da implantação

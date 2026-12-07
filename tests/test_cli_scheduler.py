@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from monan_jedi_workflow import cli
+from monan_jedi_workflow.cli import cli
 
 
 def test_submit_accepts_wait_before_config_directory() -> None:

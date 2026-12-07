@@ -5,9 +5,9 @@ import shutil
 from pathlib import Path
 import yaml
 
-from monan_jedi_workflow.recipe_config import load_recipe
-from monan_jedi_workflow.resolution_audit import audit_resolution, format_audit
-from monan_jedi_workflow.unified_cli import _experiment
+from monan_jedi_workflow.configuration.recipe_config import load_recipe
+from monan_jedi_workflow.validation.resolution_audit import audit_resolution, format_audit
+from monan_jedi_workflow.cli.unified_cli import _experiment
 
 
 def test_reference_resolution_static_audit_passes():

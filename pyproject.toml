@@ -22,25 +22,46 @@ dev = [
 ]
 
 [project.scripts]
-experiment = "monan_jedi_workflow.command_entrypoints:experiment"
-wps = "monan_jedi_workflow.command_entrypoints:wps"
-diagnostic = "monan_jedi_workflow.command_entrypoints:diagnostic"
-diagnose = "monan_jedi_workflow.command_entrypoints:diagnose"
-obs = "monan_jedi_workflow.platform_cli:obs"
-jedi = "monan_jedi_workflow.platform_cli:jedi"
-mpas = "monan_jedi_workflow.platform_cli:mpas"
-diagnostics = "monan_jedi_workflow.platform_cli:diagnostics"
-campaign = "monan_jedi_workflow.platform_cli:campaign"
-monan-jedi-workflow = "monan_jedi_workflow.cli_frontend:main"
-monan-jedi-mpas = "monan_jedi_workflow.cli_mpas:main"
+experiment = "monan_jedi_workflow.cli.command_entrypoints:experiment"
+wps = "monan_jedi_workflow.cli.command_entrypoints:wps"
+diagnostic = "monan_jedi_workflow.cli.command_entrypoints:diagnostic"
+diagnose = "monan_jedi_workflow.cli.command_entrypoints:diagnose"
+obs = "monan_jedi_workflow.cli.platform_cli:obs"
+jedi = "monan_jedi_workflow.cli.platform_cli:jedi"
+mpas = "monan_jedi_workflow.cli.platform_cli:mpas"
+diagnostics = "monan_jedi_workflow.cli.platform_cli:diagnostics"
+campaign = "monan_jedi_workflow.cli.platform_cli:campaign"
+monan-jedi-workflow = "monan_jedi_workflow.cli.cli_frontend:main"
+monan-jedi-mpas = "monan_jedi_workflow.cli.cli_mpas:main"
 
-[tool.setuptools.packages.find]
-include = ["monan_jedi_workflow*"]
-exclude = ["configs*", "tests*"]
+[tool.setuptools]
+packages = [
+  "monan_jedi_workflow",
+  "monan_jedi_workflow.cli",
+  "monan_jedi_workflow.experiments",
+  "monan_jedi_workflow.configuration",
+  "monan_jedi_workflow.environment",
+  "monan_jedi_workflow.execution",
+  "monan_jedi_workflow.stages",
+  "monan_jedi_workflow.observations",
+  "monan_jedi_workflow.diagnostics",
+  "monan_jedi_workflow.validation",
+  "monan_jedi_workflow.common",
+  "monan_jedi_workflow.recipes",
+]
+
+[tool.setuptools.package-dir]
+"" = "src"
+"monan_jedi_workflow.recipes" = "recipes"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
 
 [tool.setuptools.package-data]
-monan_jedi_workflow = ["catalog/**/*", "recipes/**/*", "data/ne_110m_coastline.json"]
+monan_jedi_workflow = ["catalog/**/*", "data/ne_110m_coastline.json"]
+
+"monan_jedi_workflow.recipes" = ["**/*"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["**/__pycache__/*", "**/*.pyc"]

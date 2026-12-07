@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Proposta arquitetural aprovada como direção, mas NÃO implementada no exportador atual.** Verificação em 23/11/2026: `monan_jedi_workflow/platform_campaign.py` ainda expande `tasks` por ciclo com nomes `c00000`, `c00001` etc. O formato nativo com `cycle` e tamanho estrutural constante descrito abaixo é um **alvo futuro**, não um contrato operacional da beta. Para executar a versão atual consulte [tutorial](../../tutorial.md) e [configuração da campanha](../../configuration/campaign.md).
+**Proposta arquitetural aprovada como direção, mas NÃO implementada no exportador atual.** Verificação em 23/11/2026: `src/monan_jedi_workflow/experiments/platform_campaign.py` ainda expande `tasks` por ciclo com nomes `c00000`, `c00001` etc. O formato nativo com `cycle` e tamanho estrutural constante descrito abaixo é um **alvo futuro**, não um contrato operacional da beta. Para executar a versão atual consulte [tutorial](../../tutorial.md) e [configuração da campanha](../../configuration/campaign.md).
 
 ## Contexto
 

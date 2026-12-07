@@ -6,11 +6,11 @@ import pytest
 import yaml
 from netCDF4 import Dataset
 
-from monan_jedi_workflow.jedi_stage import (
+from monan_jedi_workflow.stages.jedi_stage import (
     _initialize_analysis_output,
     load_jedi_run,
 )
-from monan_jedi_workflow.stage_config import StageConfigurationError
+from monan_jedi_workflow.configuration.stage_config import StageConfigurationError
 
 
 def _write_state(path: Path, variable_count: int, *, refl10cm: bool = False) -> None:

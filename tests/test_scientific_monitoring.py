@@ -1,7 +1,7 @@
 from netCDF4 import Dataset
 
-from monan_jedi_workflow.scientific_feedback import paired_feedback
-from monan_jedi_workflow.scientific_monitoring import profile_rows, render_monitoring
+from monan_jedi_workflow.diagnostics.scientific_feedback import paired_feedback
+from monan_jedi_workflow.diagnostics.scientific_monitoring import profile_rows, render_monitoring
 
 
 def test_monitoring_keeps_qc_denominator_and_renders_profiles(tmp_path):
@@ -46,7 +46,7 @@ def test_monitoring_keeps_qc_denominator_and_renders_profiles(tmp_path):
 def test_latitude_statistics_preserve_gaps_and_layer_moments(tmp_path):
     import numpy as np
 
-    from monan_jedi_workflow.scientific_monitoring import latitude_rows, render_latitude
+    from monan_jedi_workflow.diagnostics.scientific_monitoring import latitude_rows, render_latitude
 
     cycles = ["20260205T120000Z", "20260205T180000Z", "20260206T000000Z"]
     result = {"coordinates": {"latitude": (np.array([-20., 90., np.nan]), "degrees_north"),

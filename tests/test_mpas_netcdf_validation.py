@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from netCDF4 import Dataset
 
-from monan_jedi_workflow.mpas_stage import MPASValidationError, prepare_mpas, validate_mpas
-from monan_jedi_workflow.netcdf_validation import NetcdfStructureContract, validate_netcdf_structure
+from monan_jedi_workflow.stages.mpas_stage import MPASValidationError, prepare_mpas, validate_mpas
+from monan_jedi_workflow.validation.netcdf_validation import NetcdfStructureContract, validate_netcdf_structure
 
 
 def _write_mpas_state(path: Path, timestamp: str) -> None:

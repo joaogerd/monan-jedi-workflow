@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from monan_jedi_workflow.config import load_experiment_config
-from monan_jedi_workflow.render import render_pbs
-from monan_jedi_workflow.runtime import _physics_file_links, _resolve_source
-from monan_jedi_workflow.site import render_site_environment_block
-from monan_jedi_workflow.stage_config import (
+from monan_jedi_workflow.configuration.config import load_experiment_config
+from monan_jedi_workflow.execution.render import render_pbs
+from monan_jedi_workflow.execution.runtime import _physics_file_links, _resolve_source
+from monan_jedi_workflow.environment.site import render_site_environment_block
+from monan_jedi_workflow.configuration.stage_config import (
     StageConfigurationError,
     render_declared_variables,
     render_text,
@@ -210,7 +210,7 @@ def test_single_case_template_uses_shared_runtime_contract() -> None:
         assert "/p/projetos/" not in text
 
 def test_legacy_renderer_no_longer_derives_source_or_build_roots() -> None:
-    source = (ROOT / "monan_jedi_workflow/render.py").read_text(encoding="utf-8")
+    source = (ROOT / "src/monan_jedi_workflow/execution/render.py").read_text(encoding="utf-8")
 
     assert "MONAN_JEDI_RUN_ID" not in source
     assert "MONAN_JEDI_SOURCE_DIR" not in source

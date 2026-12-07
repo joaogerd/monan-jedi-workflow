@@ -4,8 +4,8 @@ import json
 import subprocess
 from pathlib import Path
 
-from monan_jedi_workflow import scheduler
-from monan_jedi_workflow.config import ExperimentConfig
+from monan_jedi_workflow.execution import scheduler
+from monan_jedi_workflow.configuration.config import ExperimentConfig
 
 
 def make_config(tmp_path: Path) -> ExperimentConfig:

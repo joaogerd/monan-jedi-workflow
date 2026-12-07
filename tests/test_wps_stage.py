@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from monan_jedi_workflow.wps_stage import prepare_wps, run_wps, validate_wps
+from monan_jedi_workflow.stages.wps_stage import prepare_wps, run_wps, validate_wps
 
 
 def test_wps_stage_converts_declared_input_and_validates(tmp_path: Path) -> None:
@@ -57,7 +57,7 @@ def test_wps_stage_converts_declared_input_and_validates(tmp_path: Path) -> None
 
 def test_repeated_wps_prepare_never_removes_existing_scientific_output(tmp_path):
     import pytest
-    from monan_jedi_workflow.wps_stage import load_wps_run
+    from monan_jedi_workflow.stages.wps_stage import load_wps_run
     config = tmp_path / "case"
     config.mkdir()
     (config / "wps.yaml").write_text(
@@ -86,7 +86,7 @@ def test_repeated_wps_prepare_never_removes_existing_scientific_output(tmp_path)
 
 def test_wps_prepare_guards_orphaned_pbs_script_without_manifest(tmp_path):
     import pytest
-    from monan_jedi_workflow.wps_stage import load_wps_run
+    from monan_jedi_workflow.stages.wps_stage import load_wps_run
     config = tmp_path / "case"
     config.mkdir()
     (config / "wps.yaml").write_text(

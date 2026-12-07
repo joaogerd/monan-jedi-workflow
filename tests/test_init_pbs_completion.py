@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import subprocess
 import pytest
 
-import monan_jedi_workflow.init_stage as stage
+import monan_jedi_workflow.stages.init_stage as stage
 
 
 @pytest.mark.parametrize("exit_status,expected_state,raises", [

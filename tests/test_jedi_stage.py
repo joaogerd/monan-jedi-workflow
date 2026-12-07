@@ -6,12 +6,12 @@ import pytest
 import yaml
 from netCDF4 import Dataset
 
-from monan_jedi_workflow.jedi_stage import (
+from monan_jedi_workflow.stages.jedi_stage import (
     JEDIValidationError,
     prepare_jedi,
     validate_jedi,
 )
-from monan_jedi_workflow.stage_config import StageConfigurationError
+from monan_jedi_workflow.configuration.stage_config import StageConfigurationError
 
 
 def _case(tmp_path: Path) -> tuple[Path, Path]:

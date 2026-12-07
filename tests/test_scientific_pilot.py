@@ -1,7 +1,7 @@
 from pathlib import Path
 import yaml
 import pytest
-from monan_jedi_workflow.scientific_pilot import generate_pilot
+from monan_jedi_workflow.experiments.scientific_pilot import generate_pilot
 
 
 def test_pilot_uses_candidate_forecast_for_second_analysis(tmp_path):
@@ -47,7 +47,7 @@ def test_pilot_refuses_destination_inside_reference(tmp_path):
 
 @pytest.mark.parametrize('first', [0, 1])
 def test_cost_parser_accepts_reference_iterations_and_rejects_repeated_attempt(tmp_path, first):
-    from monan_jedi_workflow.scientific_pilot import _costs
+    from monan_jedi_workflow.experiments.scientific_pilot import _costs
     log = tmp_path / 'jedi.log'
     content = 'CostFunction: Nonlinear J = 100\n'
     content += '\n'.join(f'Quadratic cost function: J ({i}) = {100-i}' for i in range(first, 11))
@@ -61,7 +61,7 @@ def test_cost_parser_accepts_reference_iterations_and_rejects_repeated_attempt(t
 def test_compare_requires_all_products_and_detects_grouped_difference(tmp_path):
     import json
     from netCDF4 import Dataset
-    from monan_jedi_workflow.scientific_pilot import compare_pilot, CYCLES
+    from monan_jedi_workflow.experiments.scientific_pilot import compare_pilot, CYCLES
     reference, candidate = tmp_path / 'reference', tmp_path / 'candidate'
     candidate.mkdir()
     (candidate / 'pilot.json').write_text(json.dumps({'reference': str(reference)}))
