@@ -158,14 +158,15 @@ def _workflow_state(root: Path) -> dict:
                             if str(status).lower() != "success"][:25]}
 
 
-def collect_evidence(root: Path, cycles: list[str]) -> dict:
+def collect_evidence(root: Path, cycles: list[str], *, truncated: bool = False) -> dict:
     """Inspect JEDI/MPAS manifests and JEDI logs for expected campaign cycles."""
     root = root.expanduser().resolve()
     state = _workflow_state(root)
     continuity, convergence, iterations, components, gaps = [], [], [], [], []
     for i, cycle in enumerate(cycles):
         jedi, error = _manifest(root, cycle, "jedi")
-        mpas, mpas_error = _manifest(root, cycle, "mpas") if i < len(cycles) - 1 else (None, None)
+        require_mpas = truncated or i < len(cycles) - 1
+        mpas, mpas_error = _manifest(root, cycle, "mpas") if require_mpas else (None, None)
         problems = []
         if error:
             problems.append(error)
@@ -174,7 +175,7 @@ def collect_evidence(root: Path, cycles: list[str]) -> dict:
         # Success requires validated science products, not only presence of a folder.
         valid = not problems
         continuity.append({"cycle": cycle, "jedi_valid": jedi is not None,
-                           "mpas_valid": mpas is not None if i < len(cycles)-1 else None,
+                           "mpas_valid": mpas is not None if require_mpas else None,
                            "validated": valid})
         gaps.extend({"cycle": cycle, "kind": "continuity", "detail": p} for p in problems)
         if jedi is None:
@@ -209,7 +210,7 @@ def collect_evidence(root: Path, cycles: list[str]) -> dict:
             iterations.extend({"cycle": cycle, "outer_loop": outer, "iteration": it, "J": cost,
                                "J_normalized": cost/start} for it, cost in curve)
             components.extend({"cycle": cycle, "outer_loop": outer, **record} for record in parse_cost_components(block, curve))
-    complete = bool(state["available"] and state["tasks_total"] and
+    complete = bool(not truncated and state["available"] and state["tasks_total"] and
                     state["tasks_total"] == state["tasks_success"] and
                     len(continuity) == len(cycles) and
                     all(row["validated"] for row in continuity))
@@ -290,6 +291,8 @@ def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = No
             plt.close(fig)
             names.append("campaign_completion.png")
         outer_loops = sorted({row["outer_loop"] for row in evidence["convergence"]})
+        validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
+        comparison = []
         for outer in outer_loops:
             suffix = f"_outer{outer:02d}" if outer_loops != [1] else ""
             convergence = [row for row in evidence["convergence"] if row["outer_loop"] == outer]
@@ -326,6 +329,11 @@ def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = No
             median = np.nanmedian(curves, axis=0)
             q25 = np.nanpercentile(curves, 25, axis=0)
             q75 = np.nanpercentile(curves, 75, axis=0)
+            selected = curves[[cycle in validated for cycle in ordered_cycles]]
+            if selected.size:
+                available = np.isfinite(selected).any(axis=0)
+                comparison.append((outer, np.asarray(steps)[available], len(selected),
+                                   np.nanpercentile(selected[:, available], [25, 50, 75], axis=0)))
             ax.fill_between(steps, q25, q75, color=TEAL, alpha=.13,
                             label="Intervalo interquartil (ciclos)", zorder=2)
             ax.plot(steps, median, color=TEAL, lw=2.7, marker="o",
@@ -469,4 +477,18 @@ def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = No
                 save(fig, output, stem)
                 plt.close(fig)
                 names.append(f"{stem}.png")
+        if len(comparison) > 1:
+            fig, ax = plt.subplots(figsize=(11, 5.8), layout="constrained")
+            for outer, steps, count, (q25, median, q75) in comparison:
+                line, = ax.plot(steps, median, lw=2.7,
+                                label=f"Iteração externa {outer} ({count} ciclos)")
+                ax.fill_between(steps, q25, q75, color=line.get_color(), alpha=.15)
+            covered = validated.intersection(row["cycle"] for row in evidence["convergence"])
+            ax.set(title=f"Função de custo em {len(covered)} ciclos validados",
+                   xlabel="Iteração interna", ylabel="Custo relativo ao início de cada iteração externa")
+            ax.grid(axis="y", color=GRID, alpha=.65)
+            ax.legend(frameon=False, title="Mediana e intervalo interquartil")
+            save(fig, output, "jedi_cost_convergence_comparison")
+            plt.close(fig)
+            names.append("jedi_cost_convergence_comparison.png")
     return names

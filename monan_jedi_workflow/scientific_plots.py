@@ -62,10 +62,23 @@ def _variables(path: Path, final_outer=None) -> list[str]:
         return sorted(candidates)
 
 
-def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, monitoring_cycle=None, final_outer=None) -> dict:
+def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, monitoring_cycle=None, final_outer=None, through_cycle=None) -> dict:
     """Inspect files from known cycle directories; preserve absent/invalid evidence."""
     root = root.expanduser().resolve()
     cycles = _expected_cycles(root)
+    truncated = False
+    if through_cycle is not None:
+        if through_cycle not in cycles:
+            raise ValueError(f"Ciclo de corte {through_cycle} fora do calendário da campanha")
+        truncated = through_cycle != cycles[-1]
+        cycles = cycles[:cycles.index(through_cycle) + 1]
+    synoptic = {}
+    evidence = None
+    if monitoring:
+        from .campaign_evidence import collect_evidence
+        from .synoptic_departures import accumulate
+        evidence = collect_evidence(root, cycles, truncated=truncated)
+        validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
     rows = []
     qc, profiles, cases, latitude = [], [], [], []
     missing = []
@@ -105,6 +118,8 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
                         record["units"] = result["units"]
                         profiles.extend(profile_rows(record, result))
                         latitude.extend(latitude_rows(record, result))
+                        if cycle in validated:
+                            accumulate(synoptic, record, result)
                         if cycle == monitoring_cycle:
                             cases.append(record | result)
                 if not result["n"]:
@@ -115,11 +130,63 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
                         "cycle": cycle, "observer": observer, "file": str(path)
                     })
     return {"experiment": str(root), "cycles_expected": len(cycles),
-            "cycles": cycles, "rows": rows, "missing": missing, "skipped": skipped,
+            "cycles": cycles, "through_cycle": through_cycle, "truncated": truncated, "rows": rows, "missing": missing, "skipped": skipped,
             "method": "paired ObsValue-hofx0/final HofX; finite values; endpoint QC intersection 0",
             "feedback_groups": provenance,
             "interpretation": "observation fit only; not forecast skill",
-            **({"monitoring": (qc, profiles, cases, monitoring_cycle, latitude)} if monitoring else {})}
+            **({"monitoring": (qc, profiles, cases, monitoring_cycle, latitude),
+                "evidence": evidence, "synoptic": synoptic} if monitoring else {})}
+
+
+_OBS_LABELS = {
+    "sondes": "Radiossondas", "superficie": "Superfície",
+    "gnssro": "GNSS-RO",
+}
+_VAR_LABELS = {
+    "airTemperature": "Temperatura do ar",
+    "specificHumidity": "Umidade específica",
+    "windEastward": "Vento zonal",
+    "windNorthward": "Vento meridional",
+    "stationPressure": "Pressão à superfície",
+    "atmosphericRefractivity": "Refratividade atmosférica",
+}
+
+
+def _render_fit_summary(grouped, validated, output):
+    from math import isfinite
+    from statistics import mean
+    from .plot_style import GRID, TEAL, style, save
+
+    metrics = []
+    for (observer, variable, units), rows in grouped.items():
+        pairs = [(r["omb_rmse"], r["oma_rmse"]) for r in rows
+                 if r["cycle"] in validated and isfinite(r["omb_rmse"]) and isfinite(r["oma_rmse"])]
+        if not pairs:
+            continue
+        background, analysis = map(mean, zip(*pairs))
+        if background > 0:
+            name = _VAR_LABELS.get(variable, variable)
+            label = _OBS_LABELS.get(observer, observer)
+            metrics.append((100 * (1 - analysis / background), f"{name} ({label}, {units})", len(pairs)))
+    if not metrics:
+        return []
+    values, labels, counts = zip(*sorted(metrics, reverse=True))
+    title = "Ajuste da análise final às observações"
+    if len(set(counts)) == 1:
+        title += f" em {counts[0]} ciclos validados"
+    with style() as plt:
+        fig, ax = plt.subplots(figsize=(11, max(4, 1.8 + .5 * len(values))), layout="constrained")
+        bars = ax.barh(labels, values, color=TEAL, height=.55)
+        ax.bar_label(bars, labels=[f"{v:.1f}%".replace(".", ",") + f" · {n} ciclos"
+                                   for v, n in zip(values, counts)], padding=5)
+        ax.margins(x=.24)
+        ax.invert_yaxis()
+        ax.axvline(0, color=GRID)
+        ax.set(title=title,
+               xlabel="Redução da média dos RMSEs por ciclo de O−B para O−A (%)")
+        save(fig, output, "observation_fit_summary")
+        plt.close(fig)
+    return ["observation_fit_summary.png"]
 
 
 def render(report: dict, output: Path, *, spatial: dict | None = None,
@@ -158,18 +225,8 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
                 improved = int(np.count_nonzero(a <= b))
                 mean_b, mean_a = float(b.mean()), float(a.mean())
                 relative = 100 * (1 - mean_a / mean_b) if mean_b > 0 else float("nan")
-                label = {
-                    "sondes": "Radiossondas", "superficie": "Superfície",
-                    "gnssro": "GNSS-RO",
-                }.get(observer, observer)
-                name = {
-                    "airTemperature": "Temperatura do ar",
-                    "specificHumidity": "Umidade específica",
-                    "windEastward": "Vento zonal",
-                    "windNorthward": "Vento meridional",
-                    "stationPressure": "Pressão à superfície",
-                    "atmosphericRefractivity": "Refratividade atmosférica",
-                }.get(variable, variable)
+                label = _OBS_LABELS.get(observer, observer)
+                name = _VAR_LABELS.get(variable, variable)
 
                 fig, axes = plt.subplots(3, 1, figsize=(12.2, 10.0), sharex=True,
                                          gridspec_kw={"height_ratios": [1.4, 1, .8]})
@@ -218,15 +275,24 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
                 plt.close(fig)
                 generated.append(f"{slug}.png")
     from .campaign_evidence import collect_evidence, render_evidence
-    evidence = collect_evidence(Path(report["experiment"]), report["cycles"])
+    evidence = report.get("evidence")
+    if evidence is None:
+        evidence = collect_evidence(Path(report["experiment"]), report["cycles"],
+                                    truncated=report.get("truncated", False))
     generated.extend(render_evidence(evidence, output, cost_cycle=cost_cycle))
-    summary = {key: val for key, val in report.items() if key not in ("rows", "monitoring")}
+    if grouped:
+        validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
+        generated.extend(_render_fit_summary(grouped, validated, output))
+    summary = {key: val for key, val in report.items() if key not in ("rows", "monitoring", "evidence", "synoptic")}
     if "monitoring" in report:
         from .scientific_monitoring import render_latitude, render_monitoring
         qc, profiles, cases, selected, latitude = report["monitoring"]
         outputs = render_monitoring(output / "monitoring", qc, profiles, evidence, selected, cases)
         outputs.extend(render_latitude(output / "monitoring", latitude, report["cycles"]))
         generated.extend(f"monitoring/{name}" for name in outputs)
+        from .synoptic_departures import render_synoptic
+        maps = render_synoptic(output / "monitoring" / "synoptic", report.get("synoptic", {}))
+        generated.extend(f"monitoring/synoptic/{name}" for name in maps)
         summary["monitoring"] = {"qc_records": len(qc), "profile_records": len(profiles),
                                  "latitude_records": len(latitude), "detail_cycle": selected, "detail_records": len(cases)}
     by_outer = {}
@@ -319,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
     reference.add_argument("--spatial-reference-240", type=Path, metavar="CASE",
                         help="Compare the current 60 km case to this 240 km case")
     parser.add_argument("--monitoring", action="store_true", help="Generate QC, vertical profiles and residual monitoring")
+    parser.add_argument("--through-cycle", help="Include cycles through this UTC cycle (YYYYMMDDTHHMMSSZ)")
     parser.add_argument("--monitoring-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for departure maps and histograms")
     parser.add_argument("--final-outer", type=int, help="Require this final HofX index in every feedback file")
     parser.add_argument("--cost-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for detailed cost figures")
@@ -341,7 +408,8 @@ def main(argv: list[str] | None = None) -> int:
               if args.variables else None)
     try:
         report = collect(root, wanted, monitoring=bool(args.monitoring or args.monitoring_cycle),
-                         monitoring_cycle=args.monitoring_cycle, final_outer=args.final_outer)
+                         monitoring_cycle=args.monitoring_cycle, final_outer=args.final_outer,
+                         through_cycle=args.through_cycle)
         if args.final_outer is not None and any(
             "Expected final hofx" in row["error"] for row in report["skipped"]
         ):

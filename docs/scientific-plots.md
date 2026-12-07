@@ -35,6 +35,13 @@ Output directory (default: `diagnostics/figures/`):
 - `jedi_cost_convergence.png`: normalized quadratic cost J/J₀ from JEDI logs,
   blue individual trajectories, teal median and cross-cycle interquartile band;
   incomplete coverage is explicitly reported
+- `jedi_cost_convergence_comparison.png`: median and interquartile range of
+  normalized cost over validated cycles, on one plot when at least two outer
+  loops have data. Each loop uses its own initial cost.
+- `observation_fit_summary.png`: percent reduction from mean per-cycle O−B RMSE
+  to mean per-cycle O−A RMSE, grouped by observer, variable and unit. Each bar
+  reports the number of validated cycles with paired values. Groups with
+  zero background RMSE are omitted because the percentage is undefined.
 - `jedi_cost_components_<cycle>.png`: optional detailed plot of J, Jb and JoJc
   for the first cycle with both logged components; residual norm is shown
   only if uniquely identified by iteration in the log
@@ -206,3 +213,15 @@ As linhas de coluna e as linhas por camada representam agregações distintas.
 Use `--final-outer 2` to require `hofx2` as the final evaluation. By default
 the highest numeric HofX index is selected per file. The manifest records
 the analysis and QC groups used for each successful variable and cycle.
+
+Para reproduzir um diagnóstico parcial, use `--through-cycle YYYYMMDDTHHMMSSZ`.
+O corte é inclusivo e deve corresponder a um ciclo do calendário. Os resumos
+usam os ciclos validados no recorte. O último ciclo de um recorte intermediário
+continua exigindo validação MPAS.
+
+Com `--monitoring`, os mapas em `monitoring/synoptic/` agregam os pares
+O−B e O−A dos ciclos validados por hora UTC e célula de 5° × 5°. Para
+radiossondas e GNSS-RO, cada figura corresponde a uma camada da coordenada
+vertical registrada. Cada par tem o mesmo peso. A variância populacional
+é calculada dentro de cada célula e aparece apenas com pelo menos dois
+pares. As escalas de cor são comuns a O−B e O−A em cada linha da figura.

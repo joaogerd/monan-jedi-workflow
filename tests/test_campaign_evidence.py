@@ -147,7 +147,21 @@ def test_multiple_outer_loops_have_separate_costs_and_figures(tmp_path):
     output = root / "diagnostics/figures"
     plots = render_evidence(evidence, output)
     assert "jedi_cost_convergence_outer01.png" in plots
+    assert "jedi_cost_convergence_comparison.png" in plots
     assert "jedi_cost_combined_20260130T000000Z_outer02.png" in plots
     assert (output / "jedi_cost_iterations.csv").read_text().splitlines()[0].startswith(
         "cycle,outer_loop,iteration,"
     )
+
+
+def test_partial_cutoff_requires_mpas_on_last_selected_cycle(tmp_path):
+    root, cycles = _case(tmp_path)
+    first = collect_evidence(root, cycles[:1], truncated=True)
+    assert first["continuity"][0]["validated"]
+    assert not first["campaign_complete"]
+
+    manifest = (root / "work" / "mpas" / cycles[0] /
+                ".monan-jedi-workflow" / "mpas-validation.json")
+    manifest.unlink()
+    partial = collect_evidence(root, cycles[:1], truncated=True)
+    assert not partial["continuity"][0]["validated"]
