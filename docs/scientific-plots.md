@@ -213,3 +213,8 @@ As linhas de coluna e as linhas por camada representam agregações distintas.
 Use `--final-outer 2` to require `hofx2` as the final evaluation. By default
 the highest numeric HofX index is selected per file. The manifest records
 the analysis and QC groups used for each successful variable and cycle.
+
+Para reproduzir um diagnóstico parcial, use `--through-cycle YYYYMMDDTHHMMSSZ`.
+O corte é inclusivo e deve corresponder a um ciclo do calendário. Os resumos
+usam os ciclos validados no recorte. O último ciclo de um recorte intermediário
+continua exigindo validação MPAS.

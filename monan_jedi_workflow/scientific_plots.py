@@ -62,10 +62,16 @@ def _variables(path: Path, final_outer=None) -> list[str]:
         return sorted(candidates)
 
 
-def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, monitoring_cycle=None, final_outer=None) -> dict:
+def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, monitoring_cycle=None, final_outer=None, through_cycle=None) -> dict:
     """Inspect files from known cycle directories; preserve absent/invalid evidence."""
     root = root.expanduser().resolve()
     cycles = _expected_cycles(root)
+    truncated = False
+    if through_cycle is not None:
+        if through_cycle not in cycles:
+            raise ValueError(f"Ciclo de corte {through_cycle} fora do calendário da campanha")
+        truncated = through_cycle != cycles[-1]
+        cycles = cycles[:cycles.index(through_cycle) + 1]
     rows = []
     qc, profiles, cases, latitude = [], [], [], []
     missing = []
@@ -115,7 +121,7 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
                         "cycle": cycle, "observer": observer, "file": str(path)
                     })
     return {"experiment": str(root), "cycles_expected": len(cycles),
-            "cycles": cycles, "rows": rows, "missing": missing, "skipped": skipped,
+            "cycles": cycles, "through_cycle": through_cycle, "truncated": truncated, "rows": rows, "missing": missing, "skipped": skipped,
             "method": "paired ObsValue-hofx0/final HofX; finite values; endpoint QC intersection 0",
             "feedback_groups": provenance,
             "interpretation": "observation fit only; not forecast skill",
@@ -155,6 +161,9 @@ def _render_fit_summary(grouped, validated, output):
     if not metrics:
         return []
     values, labels, counts = zip(*sorted(metrics, reverse=True))
+    title = "Ajuste da análise final às observações"
+    if len(set(counts)) == 1:
+        title += f" em {counts[0]} ciclos validados"
     with style() as plt:
         fig, ax = plt.subplots(figsize=(11, max(4, 1.8 + .5 * len(values))), layout="constrained")
         bars = ax.barh(labels, values, color=TEAL, height=.55)
@@ -163,7 +172,7 @@ def _render_fit_summary(grouped, validated, output):
         ax.margins(x=.24)
         ax.invert_yaxis()
         ax.axvline(0, color=GRID)
-        ax.set(title="Ajuste da análise final às observações em ciclos validados",
+        ax.set(title=title,
                xlabel="Redução da média dos RMSEs por ciclo de O−B para O−A (%)")
         save(fig, output, "observation_fit_summary")
         plt.close(fig)
@@ -256,7 +265,8 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
                 plt.close(fig)
                 generated.append(f"{slug}.png")
     from .campaign_evidence import collect_evidence, render_evidence
-    evidence = collect_evidence(Path(report["experiment"]), report["cycles"])
+    evidence = collect_evidence(Path(report["experiment"]), report["cycles"],
+                                truncated=report.get("truncated", False))
     generated.extend(render_evidence(evidence, output, cost_cycle=cost_cycle))
     if grouped:
         validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
@@ -360,6 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     reference.add_argument("--spatial-reference-240", type=Path, metavar="CASE",
                         help="Compare the current 60 km case to this 240 km case")
     parser.add_argument("--monitoring", action="store_true", help="Generate QC, vertical profiles and residual monitoring")
+    parser.add_argument("--through-cycle", help="Include cycles through this UTC cycle (YYYYMMDDTHHMMSSZ)")
     parser.add_argument("--monitoring-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for departure maps and histograms")
     parser.add_argument("--final-outer", type=int, help="Require this final HofX index in every feedback file")
     parser.add_argument("--cost-cycle", help="UTC cycle YYYYMMDDTHHMMSSZ for detailed cost figures")
@@ -382,7 +393,8 @@ def main(argv: list[str] | None = None) -> int:
               if args.variables else None)
     try:
         report = collect(root, wanted, monitoring=bool(args.monitoring or args.monitoring_cycle),
-                         monitoring_cycle=args.monitoring_cycle, final_outer=args.final_outer)
+                         monitoring_cycle=args.monitoring_cycle, final_outer=args.final_outer,
+                         through_cycle=args.through_cycle)
         if args.final_outer is not None and any(
             "Expected final hofx" in row["error"] for row in report["skipped"]
         ):
