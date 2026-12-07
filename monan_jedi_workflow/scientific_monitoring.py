@@ -122,7 +122,7 @@ def render_monitoring(output, qc, profiles, evidence, selected=None, cases=()):
             if vertical_unit == "hPa":
                 axes[0].invert_yaxis()
             fig.suptitle(f"{observer} · {variable} · {region}")
-            finish(fig, slug("vertical", observer, variable, region))
+            finish(fig, slug("vertical", observer, variable, region, coord, vertical_unit, units))
 
         for case in cases:
             b, a = case["omb"], case["oma"]
