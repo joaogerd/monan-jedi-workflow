@@ -218,3 +218,10 @@ Para reproduzir um diagnóstico parcial, use `--through-cycle YYYYMMDDTHHMMSSZ`.
 O corte é inclusivo e deve corresponder a um ciclo do calendário. Os resumos
 usam os ciclos validados no recorte. O último ciclo de um recorte intermediário
 continua exigindo validação MPAS.
+
+Com `--monitoring`, os mapas em `monitoring/synoptic/` agregam os pares
+O−B e O−A dos ciclos validados por hora UTC e célula de 5° × 5°. Para
+radiossondas e GNSS-RO, cada figura corresponde a uma camada da coordenada
+vertical registrada. Cada par tem o mesmo peso. A variância populacional
+é calculada dentro de cada célula e aparece apenas com pelo menos dois
+pares. As escalas de cor são comuns a O−B e O−A em cada linha da figura.

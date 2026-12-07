@@ -72,6 +72,13 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
             raise ValueError(f"Ciclo de corte {through_cycle} fora do calendário da campanha")
         truncated = through_cycle != cycles[-1]
         cycles = cycles[:cycles.index(through_cycle) + 1]
+    synoptic = {}
+    evidence = None
+    if monitoring:
+        from .campaign_evidence import collect_evidence
+        from .synoptic_departures import accumulate
+        evidence = collect_evidence(root, cycles, truncated=truncated)
+        validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
     rows = []
     qc, profiles, cases, latitude = [], [], [], []
     missing = []
@@ -111,6 +118,8 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
                         record["units"] = result["units"]
                         profiles.extend(profile_rows(record, result))
                         latitude.extend(latitude_rows(record, result))
+                        if cycle in validated:
+                            accumulate(synoptic, record, result)
                         if cycle == monitoring_cycle:
                             cases.append(record | result)
                 if not result["n"]:
@@ -125,7 +134,8 @@ def collect(root: Path, wanted: set[str] | None = None, *, monitoring=False, mon
             "method": "paired ObsValue-hofx0/final HofX; finite values; endpoint QC intersection 0",
             "feedback_groups": provenance,
             "interpretation": "observation fit only; not forecast skill",
-            **({"monitoring": (qc, profiles, cases, monitoring_cycle, latitude)} if monitoring else {})}
+            **({"monitoring": (qc, profiles, cases, monitoring_cycle, latitude),
+                "evidence": evidence, "synoptic": synoptic} if monitoring else {})}
 
 
 _OBS_LABELS = {
@@ -265,19 +275,24 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
                 plt.close(fig)
                 generated.append(f"{slug}.png")
     from .campaign_evidence import collect_evidence, render_evidence
-    evidence = collect_evidence(Path(report["experiment"]), report["cycles"],
-                                truncated=report.get("truncated", False))
+    evidence = report.get("evidence")
+    if evidence is None:
+        evidence = collect_evidence(Path(report["experiment"]), report["cycles"],
+                                    truncated=report.get("truncated", False))
     generated.extend(render_evidence(evidence, output, cost_cycle=cost_cycle))
     if grouped:
         validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
         generated.extend(_render_fit_summary(grouped, validated, output))
-    summary = {key: val for key, val in report.items() if key not in ("rows", "monitoring")}
+    summary = {key: val for key, val in report.items() if key not in ("rows", "monitoring", "evidence", "synoptic")}
     if "monitoring" in report:
         from .scientific_monitoring import render_latitude, render_monitoring
         qc, profiles, cases, selected, latitude = report["monitoring"]
         outputs = render_monitoring(output / "monitoring", qc, profiles, evidence, selected, cases)
         outputs.extend(render_latitude(output / "monitoring", latitude, report["cycles"]))
         generated.extend(f"monitoring/{name}" for name in outputs)
+        from .synoptic_departures import render_synoptic
+        maps = render_synoptic(output / "monitoring" / "synoptic", report.get("synoptic", {}))
+        generated.extend(f"monitoring/synoptic/{name}" for name in maps)
         summary["monitoring"] = {"qc_records": len(qc), "profile_records": len(profiles),
                                  "latitude_records": len(latitude), "detail_cycle": selected, "detail_records": len(cases)}
     by_outer = {}
