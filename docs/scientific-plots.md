@@ -38,6 +38,10 @@ Output directory (default: `diagnostics/figures/`):
 - `jedi_cost_convergence_comparison.png`: median and interquartile range of
   normalized cost over validated cycles, on one plot when at least two outer
   loops have data. Each loop uses its own initial cost.
+- `jedi_cost_reduction_by_cycle.png`: relative cost reduction for each
+  validated cycle with data for all outer loops, computed from the initial
+  cost of the first loop and the final cost of the last. The dashed line
+  indicates the arithmetic mean across the plotted cycles.
 - `observation_fit_summary.png`: percent reduction from mean per-cycle O−B RMSE
   to mean per-cycle O−A RMSE, grouped by observer, variable and unit. Each bar
   reports the number of validated cycles with paired values. Groups with
