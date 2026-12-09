@@ -292,6 +292,38 @@ def render_evidence(evidence: dict, output: Path, *, cost_cycle: str | None = No
             names.append("campaign_completion.png")
         outer_loops = sorted({row["outer_loop"] for row in evidence["convergence"]})
         validated = {row["cycle"] for row in evidence["continuity"] if row["validated"]}
+        from matplotlib.ticker import MaxNLocator
+        from .plot_style import TEAL
+
+        costs = {(row["cycle"], row["outer_loop"]): row for row in evidence["convergence"]}
+        reductions_by_cycle = []
+        for index, cycle in enumerate(sorted(row["cycle"] for row in evidence["continuity"]), 1):
+            if (not outer_loops or cycle not in validated
+                    or not all((cycle, outer) in costs for outer in outer_loops)):
+                continue
+            initial = costs[cycle, outer_loops[0]]["J_initial"]
+            final = costs[cycle, outer_loops[-1]]["J_final"]
+            if np.isfinite(initial) and initial > 0 and np.isfinite(final):
+                reductions_by_cycle.append((index, 100 * (1 - final / initial)))
+        if reductions_by_cycle:
+            indices, reductions = zip(*reductions_by_cycle)
+            mean = np.mean(reductions)
+            mean_label = f"{mean:.2f}".replace(".", ",")
+            fig, ax = plt.subplots(figsize=(12.2, 4.8), layout="constrained")
+            ax.bar(indices, reductions, width=.82, color=TEAL, zorder=2)
+            ax.axhline(mean, color="#b76729", ls="--", lw=1.8, zorder=3,
+                       label=f"Média de {len(reductions)} ciclos: {mean_label}%")
+            ax.set(title="Redução da função custo por ciclo",
+                   xlabel="Número do ciclo de assimilação",
+                   ylabel="Redução relativa do custo J (%)",
+                   xlim=(.25, len(evidence["continuity"]) + .75))
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=12, integer=True))
+            ax.grid(axis="y", color=GRID, alpha=.65)
+            ax.legend(loc="best")
+            stem = "jedi_cost_reduction_by_cycle"
+            save(fig, output, stem)
+            plt.close(fig)
+            names.append(f"{stem}.png")
         comparison = []
         for outer in outer_loops:
             suffix = f"_outer{outer:02d}" if outer_loops != [1] else ""
