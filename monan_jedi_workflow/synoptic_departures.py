@@ -24,9 +24,8 @@ def accumulate(totals, record, result):
     observer = record["observer"]
     vertical = vertical_coordinate(observer, coords)
     if vertical is None:
-        if observer != "superficie":
-            return
-        layers = [("superfície", np.ones(cell.size, dtype=bool))]
+        label = "superfície" if observer == "superficie" else "coluna sem divisão vertical"
+        layers = [(label, np.ones(cell.size, dtype=bool))]
     else:
         name, units, values, edges = vertical
         values = values[valid]
@@ -54,9 +53,15 @@ def render_synoptic(output, totals):
     output.mkdir(parents=True, exist_ok=True)
     coast = json.loads((Path(__file__).with_name("data") /
                         "ne_110m_coastline.json").read_text(encoding="utf-8"))["lines"]
+    period = {}
+    for (observer, variable, units, _, layer), moments in totals.items():
+        key = (observer, variable, units, "período completo", layer)
+        if key not in period:
+            period[key] = np.zeros_like(moments)
+        period[key] += moments
     figures = []
     with style() as plt:
-        for (observer, variable, units, hour, layer), moments in sorted(totals.items()):
+        for (observer, variable, units, hour, layer), moments in sorted((totals | period).items()):
             n, b, a, bb, aa = moments
             denominator = np.where(n > 0, n, np.nan)
             mean = np.stack((b, a)) / denominator
@@ -80,7 +85,8 @@ def render_synoptic(output, totals):
             for ax in (*axes[:, :2].flat, axes[0, 2]):
                 ax.add_collection(LineCollection(coast, colors="0.35", linewidths=.35))
                 ax.set(xlim=(-180, 180), ylim=(-90, 90), aspect="equal")
-            fig.suptitle(f"{observer} · {variable} · {layer} · {hour} UTC")
+            interval = f"{hour} UTC" if hour.isdigit() else hour
+            fig.suptitle(f"{observer} · {variable} · {layer} · {interval}")
             stem = slug("synoptic_departures", observer, variable, units, hour, layer)
             save(fig, output, stem)
             plt.close(fig)

@@ -290,6 +290,10 @@ def render(report: dict, output: Path, *, spatial: dict | None = None,
         outputs = render_monitoring(output / "monitoring", qc, profiles, evidence, selected, cases)
         outputs.extend(render_latitude(output / "monitoring", latitude, report["cycles"]))
         generated.extend(f"monitoring/{name}" for name in outputs)
+        from .report_observations import render_report_observations
+        figures = render_report_observations(output / "monitoring" / "report", report["rows"],
+                                             qc, report["feedback_groups"], report["cycles"])
+        generated.extend(f"monitoring/report/{name}" for name in figures)
         from .synoptic_departures import render_synoptic
         maps = render_synoptic(output / "monitoring" / "synoptic", report.get("synoptic", {}))
         generated.extend(f"monitoring/synoptic/{name}" for name in maps)
