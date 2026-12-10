@@ -20,7 +20,7 @@ def _usage() -> int:
         "  experiment timing [CASE] [--output DIR]\n"
         "  experiment plots [CASE] [--output DIR] [--variables NAMES]\n"
         "  experiment check|export campaign.yaml\n"
-        "  experiment validate|plan|run|status workflow.yaml\n"
+        "  experiment validate|plan|run|status|monitor workflow.yaml\n"
         "  experiment suggest-dates [--case EXISTING_CASE]\n"
         "  experiment check-inputs CASE\n"
         "  experiment site init [--stack PATH] [--install PATH]\n"
@@ -215,7 +215,7 @@ def _experiment(argv: list[str]) -> int:
         return 0
     if action in {"check", "export"}:
         return _domain("campaign", [action, *args])
-    if action in {"validate", "plan", "run", "status"}:
+    if action in {"validate", "plan", "run", "status", "monitor"}:
         # Explicit proxy to the installed workflow engine. This does not
         # implement a second scheduler or hide any scientific PBS job.
         return _run_engine([action, *args])
