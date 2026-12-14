@@ -1,109 +1,79 @@
 # MONAN-JEDI Workflow
 
-Interface para configurar e executar experimentos cíclicos MONAN + JEDI usando
-simpleWorkflow.
+Plataforma para criar, executar e diagnosticar experimentos de assimilação de dados com **MPAS-JEDI**, com orquestração por **simpleWorkflow** na JACI. O nome MONAN-JEDI identifica o projeto; a receita de referência atual ainda usa o núcleo MPAS, e a integração com o núcleo MONAN exige validação própria.
+
+> **Versão beta:** `0.3.0b2`. A receita MPAS-JEDI 3DVar/FGAT inclui perfis JACI de 240 e 60 km, com 55 níveis.
 
 ## Por onde começar
 
-Se você quer **rodar um experimento**, não navegue pelos diretórios procurando
-YAMLs. Siga apenas esta sequência:
+**[Tutorial oficial — instalação, primeiro experimento, execução e diagnóstico](docs/tutorial.md)** é a referência de uso. Ele explica o significado de cada diretório, os comandos, as entradas, os produtos, como identificar problemas e como não perder uma execução.
 
-1. [Tutorial: criar e rodar um caso](docs/tutorial.md)
-2. [Configuração da campanha](docs/configuration/campaign.md)
-3. [Configuração MONAN/MPAS](docs/configuration/mpas.md)
-4. [Configuração das observações](docs/configuration/observations.md)
-5. [Configuração JEDI](docs/configuration/jedi.md)
-6. [Diagnóstico, status e restart](docs/troubleshooting.md)
+Para consultas específicas:
 
-O tutorial parte de um template único e mostra **qual arquivo copiar, o que
-editar, como validar e como executar**.
-
-## Modelo mental
-
-O usuário configura a ciência; o workflow automatiza a mecânica:
-
-```text
-campaign.yaml
-     |
-     +-- período e cadência
-     +-- profile científico
-              |
-              +-- JEDI
-              +-- observações
-              +-- MONAN/MPAS
-              +-- inicialização
-     |
-     v
-monan-jedi-workflow
-     |
-     v
-simpleWorkflow
-     |
-     +-- Obs2IODA
-     +-- JEDI
-     +-- MONAN/MPAS
-     +-- próximo ciclo
-```
-
-Nenhuma escolha científica deve estar escondida no código. Data, malha,
-níveis, timestep, observações, B, recursos MPI/PBS e caminhos pertencem à
-configuração do experimento ou ao contrato instalado do MONAN-JEDI.
+- [Configuração da campanha](docs/configuration/campaign.md): sintaxe **atual** de `campaign.yaml`, datas inclusivas/exclusivas e exportação.
+- [Diagnóstico de falhas](docs/diagnostics.md): `diagnose`, causa raiz, logs, PBS e limites da retomada.
+- [Figuras científicas](docs/scientific-plots.md): `experiment plots`, O−B/O−A, custos variacionais, continuidade e exportação PNG/PDF/SVG.
+- [Referência arquitetural para desenvolvedores](docs/developer/architecture.md): fronteiras entre aplicativos, orquestrador e execução científica.
+- [Contribuição ao projeto](CONTRIBUTING.md): testes, mudanças e revisão.
+- [Registros de decisões](docs/developer/adr/README.md) e [evidências de validação](docs/validation/): histórico técnico, **não** instruções alternativas de execução.
+- [Auditoria da documentação](docs/DOCUMENTATION_AUDIT.md): decisões de limpeza, incompatibilidades removidas e portões antes do merge.
 
 ## Instalação
 
-A campanha usa três componentes, com responsabilidades diferentes:
+Requer Python 3.10 ou superior. Siga a [instalação em ambiente limpo](docs/tutorial.md#1-instalar-em-um-terminal-novo) para instalar o pacote e o simpleWorkflow. A execução científica usa a instalação WPS, MPAS-JEDI, Obs2IODA e Spack-stack do site.
 
-1. **MONAN-JEDI** fornece o runtime científico instalado: MONAN/MPAS,
-   MPAS-JEDI e Obs2IODA.
-2. **simpleWorkflow** executa o grafo de tarefas e mantém estado/restart.
-3. **monan-jedi-workflow** traduz o caso científico para esse grafo.
+## Como os componentes se relacionam
 
-Instale o orquestrador:
+```mermaid
+flowchart TD
+    CREATE["experiment create"]
+    CAMPAIGN["campaign.yaml e configurações científicas"]
+    CHECK["experiment check"]
+    EXPORT["experiment export"]
+    WORKFLOW["workflow.yaml"]
+    VALIDATE["experiment validate"]
+    PLAN["experiment plan"]
 
-```bash
-pip install simpleworkflow
-swf --help
+    CREATE --> CAMPAIGN --> CHECK --> EXPORT --> WORKFLOW
+    WORKFLOW --> VALIDATE --> PLAN --> RUN
+
+    subgraph LOGIN["Nó de login"]
+        RUN["experiment run"] --> SWF["simpleWorkflow · controlador Python"]
+    end
+
+    SWF <-->|submete e acompanha jobs| PBS["PBS nativo"]
+    PBS --> INIT
+    PBS --> CYCLES
+
+    subgraph COMPUTE["Nós de computação"]
+        INIT["Inicialização com WPS e MPAS"]
+        subgraph CYCLES["Ciclos de 6 h"]
+            OBS["Obs2IODA"] --> JEDI["JEDI"] --> MPAS["MPAS"]
+        end
+    end
 ```
 
-Instale esta interface:
+O controlador Python roda no nó de login, de onde os aplicativos submetem e acompanham **jobs PBS nativos** quando necessário. Os nós de computação executam programas e scripts científicos, não o controlador Python.
+
+Os comandos públicos do fluxo novo são `experiment create/check/export/validate/plan/run/status` e `diagnose`. Os aplicativos `obs`, `jedi`, `mpas`, `wps`, `diagnostic(s)` e `campaign` permanecem acessíveis para operações de domínio ou compatibilidade. Não comece pela antiga interface `monan-jedi-workflow campaign create/run`.
+
+## Primeiro experimento científico
+
+Siga o [tutorial da JACI](docs/tutorial.md#2-preparar-um-workspace-isolado) para preparar um workspace, descobrir os recursos científicos e criar um caso de duas análises. O tutorial inclui os comandos de verificação, execução e diagnóstico.
+
+## Quando ocorrer uma falha
+
+No diretório do experimento:
 
 ```bash
-git clone https://github.com/joaogerd/monan-jedi-workflow.git
-cd monan-jedi-workflow
-python -m pip install -e .
-monan-jedi-workflow --help
+diagnose . --no-pbs     # somente logs locais, sem contato com PBS
+diagnose .              # inclui consulta ao PBS quando disponível
 ```
 
-O MONAN-JEDI deve estar previamente instalado e validado no site. No JACI, o
-usuário seleciona explicitamente:
+O diagnóstico é somente leitura. **Não apague** `.simpleworkflow/`, manifests ou produtos científicos para forçar uma reexecução. O estado `SUCCESS` sozinho não prova que uma retomada manterá a mesma assinatura dos executáveis e do ambiente.
 
-```bash
-export MONAN_JEDI_INSTALL_ROOT=/caminho/para/monan-jedi-instalado
-export STACK_ROOT=/caminho/para/spack-stack
-```
+## Critérios para a integração
 
-O workflow lê
-`${MONAN_JEDI_INSTALL_ROOT}/share/monan-jedi/install-manifest.json`; não
-repete internamente a identidade do stack.
+**Evidência obtida:** campanha independente de sete dias na JACI (30/01–06/02/2026), com 29 análises, 28 previsões entre ciclos, 267 tarefas concluídas e diagnósticos de convergência/consistência observacional. [Relatório institucional M3/M4](https://github.com/GAD-DIMNT-CPTEC/monan-jedi-2026/blob/main/docs/relatorios/M3_7dias_2026-01.md).
 
-## Interface normal
-
-Depois de configurar o experimento:
-
-```bash
-monan-jedi-workflow campaign check campaign.yaml
-monan-jedi-workflow campaign create campaign.yaml
-monan-jedi-workflow campaign run campaign.yaml
-monan-jedi-workflow campaign status campaign.yaml
-```
-
-Comece com `P3D`. Depois de validar cientificamente os três dias, mantenha a
-mesma configuração científica e altere somente o período para `P7D`,
-`P30D` ou `P365D`.
-
-## Desenvolvimento
-
-Detalhes internos do motor não fazem parte do caminho normal do usuário. O
-código e os testes preservam os contratos dos stages e da integração com
-simpleWorkflow. O estado anterior à simplificação foi preservado na branch
-`archive/pre-cleanup-2026-10-01`.
+**Ainda fora desse escopo:** generalização científica para outras resoluções, warm start, retomada após falhas arbitrárias e verificação independente da previsão. A integração de branches exige testes automáticos e conferência dos comandos de instalação e documentação no commit integrado.

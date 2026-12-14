@@ -1,165 +1,171 @@
-# Tutorial — do zero a uma campanha MONAN-JEDI
+# Primeiro experimento MONAN–JEDI na JACI
 
-Este é o caminho normal do usuário. Não é necessário procurar outros exemplos.
+Este tutorial acompanha o pacote do checkout em que está publicado. A receita distribuída usa MPAS-JEDI com 3DVar/FGAT e o simpleWorkflow como controlador no nó de login. WPS, MPAS, JEDI e Obs2IODA usam a instalação científica da JACI. As etapas que exigem computação são submetidas via PBS nativo.
 
-## 1. Pré-requisitos
+## 1. Instalar em um terminal novo
 
-Você precisa ter:
-
-- MONAN-JEDI instalado;
-- simpleWorkflow instalado;
-- este repositório instalado;
-- acesso aos dados científicos do experimento.
-
-Selecione o runtime:
+Abra um novo terminal Bash no nó de login. Se `conda` ainda não estiver disponível, carregue a inicialização do Conda da sua instalação. Use um nome de ambiente inédito e uma pasta nova para o checkout.
 
 ```bash
-export MONAN_JEDI_INSTALL_ROOT=/caminho/para/monan-jedi
-export STACK_ROOT=/caminho/para/spack-stack
+conda create -n monan-jedi-release python=3.11 pip
+conda activate monan-jedi-release
+unset PYTHONPATH PYTHONHOME
 
-monan-jedi-workflow --help
-swf --help
+git clone https://github.com/joaogerd/monan-jedi-workflow.git
+cd monan-jedi-workflow
+# Para testar um commit ou tag específico, selecione-o aqui com git switch --detach.
+git switch --detach HEAD
+git rev-parse HEAD
+python -m pip install '.[plots]'
+
+cd /tmp
+python -m pip check
+python -m pip show monan-jedi-workflow simpleworkflow
+command -v experiment swf diagnose
+experiment create --help
+swf run --help
+python -c 'import monan_jedi_workflow; print(monan_jedi_workflow.__file__)'
 ```
 
-## 2. Crie a configuração do experimento
+Clone a branch definida como padrão no GitHub, ou selecione explicitamente o mesmo commit ou tag do tutorial que está seguindo. Guarde o SHA mostrado por `git rev-parse HEAD`. O import de teste deve apontar para o ambiente Conda em `site-packages`. O simpleWorkflow vem como dependência Git fixada pelo pacote. O extra `plots` instala Matplotlib para o pós-processamento. A instalação requer acesso ao GitHub e ao índice Python configurado.
 
-Copie o template mantido:
+O Conda controla o workflow no login. Use a instalação científica já provisionada para os jobs PBS. Evite carregar manualmente o Spack ou sobrepor `PATH`, `LD_LIBRARY_PATH` e MPI com módulos de outra instalação.
+
+## 2. Preparar um workspace isolado
+
+Use o caminho autorizado do seu projeto. Se a sua conta estiver em outro grupo ou o nome do diretório pessoal diferir de `$USER`, ajuste `JACI_PROJECT`. Escolha um sufixo novo ao repetir a aceitação.
 
 ```bash
-cp -r examples/case my-experiment
-cd my-experiment
+JACI_PROJECT="/p/projetos/monan_das/$USER"
+WORKSPACE="$JACI_PROJECT/onboarding-release"
+CASE="$WORKSPACE/experiments/primeiro-experimento"
+unset STACK_ROOT MONAN_JEDI_INSTALL_ROOT MONAN_MESH_ROOT MONAN_PHYSICS_ROOT
+unset MONAN_BMATRIX_ROOT MONAN_INPUT_ROOT MONAN_GFS_ROOT MONAN_LIBFABRIC_ROOT
+unset MONAN_JACI_LOADER
+
+test -d "$JACI_PROJECT" && test -w "$JACI_PROJECT" &&
+  mkdir -p "$WORKSPACE/experiments"
+printf '%s\n' "$WORKSPACE" "$CASE"
 ```
 
-Você encontrará um único conjunto de arquivos de usuário:
+`WORKSPACE` e `CASE` são conveniências do shell. `--workspace` exige um diretório existente dentro da árvore do projeto JACI inferida do destino. Para testar a configuração do zero, confirme que `$WORKSPACE/site.yaml` e `$CASE` ainda não existem. O workspace é gravável e os recursos científicos podem ser compartilhados.
 
-```text
-my-experiment/
-  campaign.yaml       quando e por quanto tempo executar
-  profile.yaml        liga a campanha aos componentes abaixo
-  jedi.yaml           análise/DA
-  mpas.yaml           forecast MONAN/MPAS
-  obs2ioda.yaml       observações
-  initialization/     configuração do primeiro estado MPAS
-  templates/          namelists, streams e YAML variacional (a preencher)
-```
+### Recursos que o perfil precisa resolver
 
-Não crie `workflow.yaml` manualmente. Ele é produto da materialização.
+| Variável | O que deve apontar |
+|---|---|
+| `STACK_ROOT` | Raiz da instalação Spack-stack correspondente ao manifesto do runtime |
+| `MONAN_JEDI_INSTALL_ROOT` | Prefixo instalado, com `bin/` e `share/monan-jedi/install-manifest.json` do contrato v2 |
+| `MONAN_MESH_ROOT` | Diretório da malha e das partições da geometria de referência |
+| `MONAN_PHYSICS_ROOT` | Diretório das tabelas de física do MPAS |
+| `MONAN_BMATRIX_ROOT` | Diretório dos arquivos de covariância da malha e dos níveis verticais da receita |
+| `MONAN_INPUT_ROOT` | Diretório pai de `observations/`, com PREPBUFR e GNSS-RO organizados conforme `science/obs2ioda.yaml` |
+| `MONAN_GFS_ROOT` | Diretório pai das pastas `YYYYMMDDHH/` com o GRIB2 de inicialização |
+| `MONAN_LIBFABRIC_ROOT` | Diretório das bibliotecas libfabric compatíveis com a instalação científica |
 
-## 3. Configure na ordem correta
+Use caminhos absolutos existentes e legíveis pelos nós de computação. O manifesto define o setup científico e os módulos usados no PBS. O perfil guarda os caminhos, e o `environment.sh` gerado para o caso os exporta. Para outra geometria, as raízes específicas da receita podem prevalecer sobre as de referência. `MONAN_JACI_LOADER` é opcional na rota legada.
 
-### 3.1 Campanha
+## 3. Criar o primeiro caso
 
-Abra `campaign.yaml`. Para o primeiro teste escolha uma data para a qual todos
-os dados estejam disponíveis e use:
-
-```yaml
-duration: P3D
-```
-
-Veja [campaign](configuration/campaign.md).
-
-### 3.2 MONAN/MPAS
-
-Abra `mpas.yaml` e confira malha, partição, forecast, intervalo dos estados
-DA, namelist/streams e PBS.
-
-Veja [MONAN/MPAS](configuration/mpas.md).
-
-### 3.3 Observações
-
-Abra `obs2ioda.yaml`. Para cada observação confirme origem, conversor e output
-IODA. A lista `converters[*].outputs` é a lista de produtos que a campanha
-espera.
-
-Veja [observações](configuration/observations.md).
-
-### 3.4 JEDI
-
-Abra `jedi.yaml` e confira ciclo/janela, background, B, links das observações,
-YAML variacional, recursos PBS e validação.
-
-Depois confira o YAML variacional em `templates/`: geometry, variáveis,
-B, observers, operadores, QC, erros e minimização.
-
-Veja [JEDI](configuration/jedi.md).
-
-## 4. Verifique antes de executar
-
-Da raiz do repositório:
+Exemplo de duas análises a 240 km. Para usar a data abaixo, tenha GFS de **29/01/2026 18 UTC** e observações de **30/01/2026 00 e 06 UTC**. Caso contrário, escolha um início coberto pelos seus dados.
 
 ```bash
-monan-jedi-workflow campaign check my-experiment/campaign.yaml
+experiment create "$CASE" --workspace "$WORKSPACE" \
+  --recipe mpas-jedi-3dvar --resolution 240km --mode cold \
+  --start 2026-01-30T00:00:00Z --duration PT6H
+
+cd "$CASE" && source ./environment.sh
 ```
 
-Corrija tudo que aparecer como erro. Não prossiga enquanto o preflight não
-estiver limpo.
+Na primeira criação, o comando procura as instalações e os dados no projeto. Em um terminal interativo pede a escolha quando houver múltiplos stacks válidos e solicita caminhos existentes para os recursos necessários que não encontrar. A configuração bem-sucedida grava `$WORKSPACE/site.yaml`, isolado do perfil principal da conta. Para usar um perfil verificado já existente, informe `--site /caminho/site.yaml` na criação. O subcomando `experiment site init` grava no **projeto principal**, mesmo se executado de uma subpasta. Para o teste isolado, deixe `experiment create --workspace` gerar o perfil. Consulte a [regra de seleção do perfil](persistent-site-environment.md).
 
-## 5. Materialize sem submeter
+Se o carregamento de `environment.sh` falhar, corrija os caminhos na origem do perfil e crie outro caso de teste. Depois de carregar, confira `$WORKSPACE/site.yaml`, `science/site.yaml` e as exportações:
 
 ```bash
-monan-jedi-workflow campaign create my-experiment/campaign.yaml
+printenv STACK_ROOT MONAN_JEDI_INSTALL_ROOT MONAN_MESH_ROOT MONAN_PHYSICS_ROOT \
+  MONAN_BMATRIX_ROOT MONAN_INPUT_ROOT MONAN_GFS_ROOT MONAN_LIBFABRIC_ROOT
 ```
 
-O diretório indicado por `campaign.destination` será criado. Agora sim ele
-conterá o `workflow.yaml`.
+O caso contém `campaign.yaml` (calendário e etapas), `science/` (configuração científica efetiva) e os arquivos que conectam WPS, MPAS e JEDI. `work/` recebe os produtos científicos, e `.simpleworkflow/` guarda o estado de execução. Para configurar uma máquina explicitamente via `--machine`, siga o [guia de novo site](installation/configuring-new-site.md).
 
-Inspecione:
+## 4. Conferir entradas e gerar o plano
+
+No diretório do caso, com `environment.sh` carregado, execute em ordem e pare se algum comando falhar:
 
 ```bash
-swf plan CAMPAIGN_DESTINATION/workflow.yaml
+experiment check campaign.yaml
+experiment export campaign.yaml
+experiment validate workflow.yaml
+experiment plan workflow.yaml
+experiment check-inputs .
 ```
 
-Até aqui nenhum experimento científico deve ter sido submetido.
+`check-inputs` verifica o GFS inicial e as observações de todos os ciclos da campanha. Para o exemplo, o GFS esperado é `$MONAN_GFS_ROOT/2026012918/gfs.t18z.pgrb2.0p25.f000`. Resolva cada `[MISSING]` antes do teste de aceitação. A aquisição HTTPS, quando configurada, pertence ao WPS e requer uma URL válida e um cache gravável.
 
-## 6. Execute
+Confira também executáveis, módulos, partições MPAS, física, matriz B, permissões, fila e limites PBS. Os YAMLs de `science/` mostram os recursos efetivos de cada etapa. O plano curto tem **9 tarefas de inicialização e 15 de ciclagem**. As tarefas marcadas `local` coordenam a execução no login e podem submeter jobs PBS quando executadas.
+
+## 5. Executar e verificar
+
+A partir do mesmo terminal e diretório, após aprovar o plano e os insumos:
 
 ```bash
-monan-jedi-workflow campaign run my-experiment/campaign.yaml
+set -o pipefail
+experiment run workflow.yaml --ui plain 2>&1 | tee run.log
+experiment status workflow.yaml
 ```
 
-Acompanhe:
+Acompanhe o PBS em outro terminal com `qstat -u "$USER"`. Ao final, confira duas análises JEDI nos horários previstos e uma previsão MPAS entre elas, além da previsão de inicialização. Confira os produtos e logs em `work/` e os horários nos manifests de validação.
+
+### Executar com o controlador desacoplado
+
+Em um caso sem controlador ativo, use estes comandos no lugar da execução em primeiro plano:
 
 ```bash
-monan-jedi-workflow campaign status my-experiment/campaign.yaml
+experiment run workflow.yaml --detach
+experiment monitor workflow.yaml
 ```
 
-## 7. Valide três dias
+Ao voltar em outro terminal, ative o mesmo Conda, entre no diretório do caso, carregue `environment.sh` e execute `experiment monitor workflow.yaml` ou `experiment status workflow.yaml`. Fechar o monitor ou a sessão SSH não encerra o controlador desacoplado. O log do controlador fica em `.simpleworkflow/controller.log`. Uma falha no nó de login ainda exige verificar o estado e os jobs PBS antes de retomar.
 
-Antes de ampliar o período, confirme:
+Se houver falha, rode no diretório do caso:
 
-- todos os ciclos terminaram;
-- observações foram convertidas e usadas;
-- JEDI terminou com seus marcadores de sucesso;
-- análises foram produzidas;
-- forecasts MPAS terminaram;
-- cada forecast forneceu o estado esperado ao ciclo seguinte;
-- horários NetCDF são coerentes;
-- logs não mostram erro científico silencioso.
-
-## 8. Amplie sem mudar a ciência
-
-Crie uma nova campanha/destination e altere apenas a duração:
-
-```text
-P3D -> P7D -> P30D -> P365D
+```bash
+diagnose . --no-pbs
 ```
 
-Se for necessário alterar Python apenas porque a duração aumentou, isso deve
-ser tratado como defeito do workflow, não como procedimento do usuário.
+Use `diagnose .` para incluir a consulta ao PBS. Preserve `run.log`, manifests, scripts e `.simpleworkflow/`. Antes de retomar, confirme que o controlador anterior encerrou e investigue alterações em caminhos, assinaturas e ambiente. O mesmo caso deve manter a instalação e a configuração com que foi iniciado. Consulte o [guia de diagnóstico](diagnostics.md).
 
-## Próximo marco
+## 6. Gerar os diagnósticos científicos
 
-O template `examples/case` será fechado com o baseline científico 2025 antes
-de ser declarado pronto para produção. Até lá, nenhum valor científico de
-exemplo deve ser interpretado como recomendação universal.
+```bash
+experiment timing .
+experiment plots . --monitoring
+```
 
+A saída das figuras vai para `diagnostics/figures/`. Confira o manifesto, `paired_feedback.csv` e os gráficos. Para uma campanha configurada com `--inner-loops 50 100`, exija o feedback da segunda iteração externa com `experiment plots . --monitoring --final-outer 2`. Essa opção exige o grupo `hofx2` nos arquivos IODA. Use o feedback original para os mapas e consulte o [guia de figuras científicas](scientific-plots.md) para filtros, diagnósticos e limitações. O ajuste O−A mede a consistência com as observações usadas na assimilação.
 
-## O que NÃO usar
+## 7. Criar outra resolução ou duração
 
-Não há um segundo diretório de exemplos para escolher. O caminho mantido é
-`examples/case/`. Material de reprodução histórica foi retirado da árvore
-ativa e permanece preservado em `archive/pre-cleanup-2026-10-01`.
+Crie um novo destino e repita as verificações das seções 4 e 5 a partir dele. Para o perfil de 60 km, use a malha `x1.163842`, 55 níveis, partições para os 128 ranks da receita, matriz B correspondente e recursos PBS compatíveis. Exemplo de duas análises com passo de 300 s, aplicado à previsão e à trajetória MPAS/JEDI:
 
-Os comandos de stage (`jedi-prepare`, `mpas-prepare`, `obs2ioda-run` etc.)
-são usados pelo workflow e servem para diagnóstico/desenvolvimento. Para uma
-campanha normal, use a interface `campaign`.
+```bash
+experiment create "$WORKSPACE/experiments/piloto-60km" \
+  --workspace "$WORKSPACE" --recipe mpas-jedi-3dvar \
+  --resolution 60km --timestep 300 --inner-loops 50 100 \
+  --start 2026-01-30T00:00:00Z --duration PT6H
+
+cd "$WORKSPACE/experiments/piloto-60km" && source ./environment.sh
+```
+
+O perfil de 60 km aponta, por padrão, para o catálogo compartilhado `/p/projetos/monan_das/share/MONAN-JEDI-Data`. Se os seus recursos de 60 km estiverem em outro local, informe os diretórios corretos com `--mesh` e `--bmatrix` na criação.
+
+Para uma campanha nova, troque `--duration` no momento da criação. O final é inclusivo e o intervalo de análise neste exemplo é de 6 h.
+
+| Duração | Análises | Previsões entre análises |
+|---|---:|---:|
+| `PT6H` | 2 | 1 |
+| `P3D` | 13 | 12 |
+| `P7D` | 29 | 28 |
+| `P90D` | 361 | 360 |
+
+Use `experiment recipes list` e `experiment recipes show mpas-jedi-3dvar` para examinar a receita. Para outras malhas, configure uma geometria compatível com os dados, as partições e a covariância. Consulte a [configuração de campanhas](configuration/campaign.md) e as [evidências institucionais](https://github.com/GAD-DIMNT-CPTEC/monan-jedi-2026/tree/main/docs/relatorios).
