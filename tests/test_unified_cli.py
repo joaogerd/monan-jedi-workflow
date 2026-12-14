@@ -133,3 +133,16 @@ def test_experiment_site_init_disambiguates_stack_without_old_case(monkeypatch, 
     )
     assert entry.experiment() == 0
     assert calls == [(Path.cwd(), stack, install)]
+
+
+@pytest.mark.parametrize("arguments", [
+    ["run", "workflow.yaml", "--detach"],
+    ["monitor", "workflow.yaml", "--workdir", "shared-state"],
+])
+def test_detached_execution_and_monitor_delegate_to_swf(monkeypatch, arguments):
+    from subprocess import CompletedProcess
+    seen = []
+    monkeypatch.setattr(experiment_impl.subprocess, "run",
+                        lambda argv, **kw: seen.append(argv) or CompletedProcess(argv, 0))
+    assert experiment_impl._experiment(arguments) == 0
+    assert seen == [["swf", *arguments]]

@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "monan-jedi-workflow"
-version = "0.3.0b1"
+version = "0.3.0b2"
 description = "Python-first workflow for reproducible MONAN MPAS-JEDI experiments."
 requires-python = ">=3.10"
 dependencies = [
   "PyYAML>=6.0",
   "numpy>=1.24",
   "netCDF4>=1.6",
-  "simpleworkflow @ git+https://github.com/joaogerd/simpleWorkflow.git@b38733cb77950810a510d22cd96a999b53150f95",
+  "simpleworkflow @ git+https://github.com/joaogerd/simpleWorkflow.git@4a8dda61f21a0259ba22a38d2d88acc7d4840392",
 ]
 
 [project.optional-dependencies]

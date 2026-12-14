@@ -2,7 +2,7 @@
 
 Plataforma para criar, executar e diagnosticar experimentos de assimilação de dados com **MPAS-JEDI**, com orquestração por **simpleWorkflow** na JACI. O nome MONAN-JEDI identifica o projeto; a receita de referência atual ainda usa o núcleo MPAS, e a integração com o núcleo MONAN exige validação própria.
 
-> **Versão beta:** `0.3.0b1`. A receita MPAS-JEDI 3DVar/FGAT inclui perfis JACI de 240 e 60 km, com 55 níveis.
+> **Versão beta:** `0.3.0b2`. A receita MPAS-JEDI 3DVar/FGAT inclui perfis JACI de 240 e 60 km, com 55 níveis.
 
 ## Por onde começar
 
