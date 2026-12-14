@@ -2,7 +2,7 @@
 
 Plataforma para criar, executar e diagnosticar experimentos de assimilação de dados com **MPAS-JEDI**, com orquestração por **simpleWorkflow** na JACI. O nome MONAN-JEDI identifica o projeto; a receita de referência atual ainda usa o núcleo MPAS, e a integração com o núcleo MONAN exige validação própria.
 
-> **Versão beta:** `0.3.0b1`. A receita científica atualmente validada na JACI é MPAS-JEDI 3DVar/FGAT (240 km, 55 níveis); outros perfis requerem validação própria.
+> **Versão beta:** `0.3.0b1`. A receita MPAS-JEDI 3DVar/FGAT inclui perfis JACI de 240 e 60 km, com 55 níveis.
 
 ## Por onde começar
 
@@ -20,19 +20,7 @@ Para consultas específicas:
 
 ## Instalação
 
-Requer Python 3.10 ou superior. A instalação do pacote **não compila nem instala** MPAS, MPAS-JEDI, WPS, conversores Obs2IODA ou o stack científico da JACI.
-
-```bash
-git clone --branch develop \
-  https://github.com/joaogerd/monan-jedi-workflow.git
-cd monan-jedi-workflow
-python -m pip install -e '.[dev,orchestration]'
-experiment --help
-diagnose --help
-swf --help
-```
-
-A instalação acima é apropriada ao **desenvolvimento**. Antes de uma campanha científica, fixe as versões do checkout e do ambiente e siga o tutorial para configurar um workspace e os recursos científicos existentes. **Não atualize o pacote nem os executáveis durante uma campanha.**
+Requer Python 3.10 ou superior. Siga a [instalação em ambiente limpo](docs/tutorial.md#1-instalar-em-um-terminal-novo) para instalar o pacote e o simpleWorkflow. A execução científica usa a instalação WPS, MPAS-JEDI, Obs2IODA e Spack-stack do site.
 
 ## Como os componentes se relacionam
 
@@ -71,28 +59,7 @@ Os comandos públicos do fluxo novo são `experiment create/check/export/validat
 
 ## Primeiro experimento científico
 
-O destino deve ser novo. **Substitua os exemplos pelos caminhos autorizados da sua conta** e garanta que o workspace tenha um perfil de site verificado, como explica o tutorial.
-
-```bash
-export WORKSPACE=/p/projetos/SEU_GRUPO/SEU_USUARIO/monan-jedi
-export CASE="$WORKSPACE/experiments/primeiro-experimento"
-mkdir -p "$WORKSPACE/experiments"
-
-experiment create "$CASE" --workspace "$WORKSPACE" \
-  --start 2026-01-30T00:00:00Z
-
-cd "$CASE"
-source ./environment.sh
-experiment check-inputs .
-experiment check campaign.yaml
-experiment export campaign.yaml
-experiment validate workflow.yaml
-experiment plan workflow.yaml
-# Apenas após conferir dados científicos e recursos PBS:
-experiment run workflow.yaml --ui plain
-```
-
-O `experiment check-inputs .` verifica o GFS inicial e as observações **de todos os ciclos declarados**, incluindo campanhas de sete dias. Isso não verifica isoladamente executáveis, disponibilidade PBS nem a qualidade científica. O teste artificial em `examples/beta` verifica somente contratos de software.
+Siga o [tutorial da JACI](docs/tutorial.md#2-preparar-um-workspace-isolado) para preparar um workspace, descobrir os recursos científicos e criar um caso de duas análises. O tutorial inclui os comandos de verificação, execução e diagnóstico.
 
 ## Quando ocorrer uma falha
 

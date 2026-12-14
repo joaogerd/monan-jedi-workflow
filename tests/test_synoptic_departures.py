@@ -18,5 +18,7 @@ def test_synoptic_moments_pool_pairs_by_hour(tmp_path):
     assert [key[3] for key in totals] == ["00", "06"]
     n, b, a, bb, aa = next(iter(totals.values()))[:, -1, 0]
     assert (n, b / n, a / n, bb / n - (b / n)**2, aa / n - (a / n)**2) == (4, 3, 2, 1, 1)
-    assert len(render_synoptic(tmp_path, totals)) == 2
-    assert len(list(tmp_path.glob("*.png"))) == 2
+    figures = render_synoptic(tmp_path, totals)
+    assert len(figures) == 3
+    assert any("_per_odo_completo_" in name for name in figures)
+    assert {path.name for path in tmp_path.glob("*.png")} == set(figures)
