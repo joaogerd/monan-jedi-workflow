@@ -29,7 +29,7 @@ python -c 'import monan_jedi_workflow; print(monan_jedi_workflow.__file__)'
 
 Clone a branch definida como padrão no GitHub, ou selecione explicitamente o mesmo commit ou tag do tutorial que está seguindo. Guarde o SHA mostrado por `git rev-parse HEAD`. O import de teste deve apontar para o ambiente Conda em `site-packages`. O simpleWorkflow vem como dependência Git fixada pelo pacote. O extra `plots` instala Matplotlib para o pós-processamento. A instalação requer acesso ao GitHub e ao índice Python configurado.
 
-O Conda controla o workflow no login. Se a sua cópia do simpleWorkflow oferecer outros modos de execução, confira o `swf run --help` da instalação fixada. O teste deste tutorial usa o modo em primeiro plano. Use a instalação científica já provisionada para os jobs PBS. Evite carregar manualmente o Spack ou sobrepor `PATH`, `LD_LIBRARY_PATH` e MPI com módulos de outra instalação.
+O Conda controla o workflow no login. Use a instalação científica já provisionada para os jobs PBS. Evite carregar manualmente o Spack ou sobrepor `PATH`, `LD_LIBRARY_PATH` e MPI com módulos de outra instalação.
 
 ## 2. Preparar um workspace isolado
 
@@ -115,6 +115,17 @@ experiment status workflow.yaml
 ```
 
 Acompanhe o PBS em outro terminal com `qstat -u "$USER"`. Ao final, confira duas análises JEDI nos horários previstos e uma previsão MPAS entre elas, além da previsão de inicialização. Confira os produtos e logs em `work/` e os horários nos manifests de validação.
+
+### Executar com o controlador desacoplado
+
+Em um caso sem controlador ativo, use estes comandos no lugar da execução em primeiro plano:
+
+```bash
+experiment run workflow.yaml --detach
+experiment monitor workflow.yaml
+```
+
+Ao voltar em outro terminal, ative o mesmo Conda, entre no diretório do caso, carregue `environment.sh` e execute `experiment monitor workflow.yaml` ou `experiment status workflow.yaml`. Fechar o monitor ou a sessão SSH não encerra o controlador desacoplado. O log do controlador fica em `.simpleworkflow/controller.log`. Uma falha no nó de login ainda exige verificar o estado e os jobs PBS antes de retomar.
 
 Se houver falha, rode no diretório do caso:
 
