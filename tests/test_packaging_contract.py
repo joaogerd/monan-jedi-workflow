@@ -7,7 +7,7 @@ def test_core_install_declares_verified_simpleworkflow_source():
     dependencies = metadata.split("[project.optional-dependencies]", 1)[0]
     assert (
         "simpleworkflow @ git+https://github.com/joaogerd/simpleWorkflow.git@"
-        "b38733cb77950810a510d22cd96a999b53150f95"
+        "4a8dda61f21a0259ba22a38d2d88acc7d4840392"
     ) in dependencies
 
 
