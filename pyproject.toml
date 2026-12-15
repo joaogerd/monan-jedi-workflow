@@ -11,7 +11,7 @@ dependencies = [
   "PyYAML>=6.0",
   "numpy>=1.24",
   "netCDF4>=1.6",
-  "simpleworkflow @ git+https://github.com/joaogerd/simpleWorkflow.git@4a8dda61f21a0259ba22a38d2d88acc7d4840392",
+  "simpleworkflow @ git+https://github.com/joaogerd/simpleWorkflow.git@release/0.7.0",
 ]
 
 [project.optional-dependencies]
